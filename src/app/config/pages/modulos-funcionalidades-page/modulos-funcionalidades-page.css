@@ -91,7 +91,7 @@
   color: var(--hvc-primary-dark);
 }
 
-/* Contador de políticas */
+/* Contador de funcionalidades */
 .mp-count {
   display: inline-flex;
   align-items: center;
@@ -125,7 +125,7 @@
   letter-spacing: 0.01em;
 }
 
-/* Filas de políticas: arrastre y estado */
+/* Filas de funcionalidades: arrastre y estado */
 .mp-row {
   cursor: grab;
 }

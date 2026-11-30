@@ -10,37 +10,37 @@ import {
 } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  ConfigPoliticaPayload,
+  ConfigFuncionalidadPayload,
   IConfigModulo,
-  IConfigPolitica,
+  IConfigFuncionalidad,
 } from '../../../../interfaces/config';
 
-export const CONFIG_POLITICA_CODIGO_PATTERN = /^[A-Z0-9_]+$/;
+export const CONFIG_FUNCIONALIDAD_CODIGO_PATTERN = /^[A-Z0-9_]+$/;
 
 @Component({
-  selector: 'app-upsert-config-politica',
+  selector: 'app-upsert-config-funcionalidad',
   standalone: true,
   imports: [ReactiveFormsModule],
-  templateUrl: './upsert-config-politica.html',
+  templateUrl: './upsert-config-funcionalidad.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class UpsertConfigPoliticaComponent {
+export class UpsertConfigFuncionalidadComponent {
   private readonly fb = inject(FormBuilder);
 
-  /** Política a editar; null cuando se crea una nueva. */
-  politica = input<IConfigPolitica | null>(null);
+  /** Funcionalidad a editar; null cuando se crea una nueva. */
+  funcionalidad = input<IConfigFuncionalidad | null>(null);
   nuevo = input<boolean>(true);
   isLoading = input<boolean>(false);
-  /** Módulos disponibles para asignar la política. */
+  /** Módulos disponibles para asignar la funcionalidad. */
   modulos = input<IConfigModulo[]>([]);
-  /** Todas las políticas; permiten calcular el siguiente orden del módulo. */
-  politicas = input<IConfigPolitica[]>([]);
+  /** Todas las funcionalidades; permiten calcular el siguiente orden del módulo. */
+  funcionalidades = input<IConfigFuncionalidad[]>([]);
   /** Módulo preseleccionado al crear desde el panel derecho. */
   moduloIdInicial = input<string>('');
   /** Cambia en cada apertura para reiniciar el formulario. */
   formKey = input<number>(0);
 
-  @Output() save = new EventEmitter<ConfigPoliticaPayload>();
+  @Output() save = new EventEmitter<ConfigFuncionalidadPayload>();
   @Output() cancel = new EventEmitter<void>();
 
   form = signal<FormGroup>(this.fb.group({}));
@@ -53,42 +53,42 @@ export class UpsertConfigPoliticaComponent {
       if (key === this.lastFormKey) return;
       this.lastFormKey = key;
 
-      const politica = this.politica();
-      const moduloId = politica?.moduloId || this.moduloIdInicial();
+      const funcionalidad = this.funcionalidad();
+      const moduloId = funcionalidad?.moduloId || this.moduloIdInicial();
       this.form.set(this.fb.group({
         moduloId: [moduloId, [Validators.required]],
         codigo: [
-          politica?.codigo ?? '',
+          funcionalidad?.codigo ?? '',
           [
             Validators.required,
             Validators.maxLength(50),
-            Validators.pattern(CONFIG_POLITICA_CODIGO_PATTERN),
+            Validators.pattern(CONFIG_FUNCIONALIDAD_CODIGO_PATTERN),
           ],
         ],
         nombre: [
-          politica?.nombre ?? '',
+          funcionalidad?.nombre ?? '',
           [Validators.required, Validators.maxLength(100)],
         ],
         descripcion: [
-          politica?.descripcion ?? '',
+          funcionalidad?.descripcion ?? '',
           [Validators.maxLength(255)],
         ],
         orden: [
-          politica?.orden ?? this.siguienteOrden(moduloId),
+          funcionalidad?.orden ?? this.siguienteOrden(moduloId),
           [Validators.required, Validators.min(0), Validators.pattern(/^[0-9]+$/)],
         ],
-        activo: [politica?.activo ?? true],
+        activo: [funcionalidad?.activo ?? true],
       }));
     });
   }
 
   get btnText(): string {
-    return this.nuevo() ? 'Crear política' : 'Guardar cambios';
+    return this.nuevo() ? 'Crear funcionalidad' : 'Guardar cambios';
   }
 
   /** Al cambiar de módulo se reasigna al final del módulo destino. */
   onModuloChange(moduloId: string): void {
-    const original = this.politica();
+    const original = this.funcionalidad();
     const orden = !this.nuevo() && original?.moduloId === moduloId
       ? original.orden
       : this.siguienteOrden(moduloId);
@@ -116,7 +116,7 @@ export class UpsertConfigPoliticaComponent {
       return;
     }
 
-    const payload: ConfigPoliticaPayload = {
+    const payload: ConfigFuncionalidadPayload = {
       moduloId: String(form.get('moduloId')?.value ?? ''),
       codigo,
       nombre: String(form.get('nombre')?.value ?? '').trim(),
@@ -133,7 +133,7 @@ export class UpsertConfigPoliticaComponent {
   }
 
   private siguienteOrden(moduloId: string): number {
-    const ordenes = this.politicas()
+    const ordenes = this.funcionalidades()
       .filter((p) => p.moduloId === moduloId)
       .map((p) => p.orden);
 

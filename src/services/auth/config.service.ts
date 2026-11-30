@@ -13,8 +13,8 @@ export interface GetConfigsParams {
   activo?: boolean;
   /** Filtra por módulo de configuración (query param del backend). */
   moduloId?: string;
-  /** Filtra por política de configuración (query param del backend). */
-  politicaId?: string;
+  /** Filtra por funcionalidad de configuración (query param del backend). */
+  funcionalidadId?: string;
   all?: boolean;
 }
 
@@ -32,13 +32,13 @@ export class ConfigService extends HttpService {
     super(http);
   }
 
-  async getConfigs({ page = 1, limit = 10, busqueda = '', activo, moduloId, politicaId, all = false }: GetConfigsParams = {}): Promise<ConfigListResponse | null> {
+  async getConfigs({ page = 1, limit = 10, busqueda = '', activo, moduloId, funcionalidadId, all = false }: GetConfigsParams = {}): Promise<ConfigListResponse | null> {
     try {
       const params: any = { page, limit, busqueda };
       if (all) params['todos'] = true;
       if (activo !== undefined) params['activo'] = activo;
       if (moduloId) params['moduloId'] = moduloId;
-      if (politicaId) params['politicaId'] = politicaId;
+      if (funcionalidadId) params['funcionalidadId'] = funcionalidadId;
 
       const resp = await firstValueFrom(this.get<ConfigListResponse>(`${this.endpoints.configs}`, params));
       if (resp.body?.success) return resp.body;
@@ -62,11 +62,11 @@ export class ConfigService extends HttpService {
     }
   }
 
-  /** POST /auth/config — `politicaId` es obligatorio y debe ser una política activa. */
+  /** POST /auth/config — `funcionalidadId` es obligatorio y debe ser una funcionalidad activa. */
   async createConfig(payload: Omit<IConfig, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>): Promise<ConfigResponse | null> {
     try {
-      const { llave, tipo, valor, descripcion, activo, politicaId } = payload;
-      const body = { llave, tipo, valor, descripcion, activo, politicaId };
+      const { llave, tipo, valor, descripcion, activo, funcionalidadId } = payload;
+      const body = { llave, tipo, valor, descripcion, activo, funcionalidadId };
       const resp = await firstValueFrom(this.post<ConfigResponse>(`${this.endpoints.configs}`, body));
       if (resp.body?.success) {
         this.toastr.success(resp.body.message, 'Éxito');
@@ -83,8 +83,8 @@ export class ConfigService extends HttpService {
 
   /**
    * PATCH /auth/config/:id — edición parcial.
-   * `politicaId` se envía solo cuando la política cambia (el backend rechaza
-   * asignar una política inactiva).
+   * `funcionalidadId` se envía solo cuando la funcionalidad cambia (el backend rechaza
+   * asignar una funcionalidad inactiva).
    */
   async updateConfig(configId: string, payload: Partial<Omit<IConfig, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>>): Promise<ConfigResponse | null> {
     try {
@@ -94,7 +94,7 @@ export class ConfigService extends HttpService {
       for (const campo of campos) {
         if (origen[campo] !== undefined) body[campo] = origen[campo];
       }
-      if (payload.politicaId) body['politicaId'] = payload.politicaId;
+      if (payload.funcionalidadId) body['funcionalidadId'] = payload.funcionalidadId;
 
       const resp = await firstValueFrom(this.patch<ConfigResponse>(`${this.endpoints.configs}/${configId}`, body));
       if (resp.body?.success) {

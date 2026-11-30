@@ -49,7 +49,7 @@ export class ConfigGeneralService extends HttpService {
     super(http);
   }
 
-  /** GET /config-general — singleton con relaciones de dominio expandidas. */
+  /** GET /config-general — singleton con relaciones de catálogo expandidas. */
   async getConfigGeneral(): Promise<ConfigGeneralDto | null> {
     try {
       const resp = await firstValueFrom(
