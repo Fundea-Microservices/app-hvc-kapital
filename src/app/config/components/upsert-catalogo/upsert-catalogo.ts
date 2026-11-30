@@ -15,6 +15,7 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip';
 import { CatalogoDto, CreateCatalogoRequest } from '../../../../interfaces/catalogos';
 import {
   IConfigFuncionalidad,
@@ -28,7 +29,7 @@ import {
 @Component({
   selector: 'app-upsert-catalogo',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, InfoTooltipComponent],
   templateUrl: './upsert-catalogo.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -125,6 +126,28 @@ export class UpsertCatalogoComponent {
   /** No se puede mover de catálogo padre cuando ya tiene opciones (CAT-ERR-05). */
   get padreBloqueado(): boolean {
     return !this.nuevo() && this.opcionesRegistradas() > 0;
+  }
+
+  /** Módulo elegido en el formulario, si existe en el catálogo. */
+  moduloSeleccionado(): IConfigModulo | undefined {
+    const id = String(this.form().get('moduloId')?.value ?? '');
+    return this.modulos().find((m) => m.id === id);
+  }
+
+  /** Descripción del módulo elegido, para la burbuja de información. */
+  descripcionModulo(): string {
+    return (this.moduloSeleccionado()?.descripcion || '').trim();
+  }
+
+  /** Funcionalidad elegida en el formulario, si existe en el catálogo. */
+  funcionalidadSeleccionada(): IConfigFuncionalidad | undefined {
+    const id = String(this.form().get('funcionalidadId')?.value ?? '');
+    return this.funcionalidades().find((f) => f.id === id);
+  }
+
+  /** Descripción de la funcionalidad elegida, para la burbuja de información. */
+  descripcionFuncionalidad(): string {
+    return (this.funcionalidadSeleccionada()?.descripcion || '').trim();
   }
 
   funcionalidadesDelModulo(moduloId: string): IConfigFuncionalidad[] {

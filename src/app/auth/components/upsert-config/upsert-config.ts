@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, On
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { IConfig, TipoConfiguracion } from '../../../../interfaces/auth';
 import { IConfigModulo, IConfigFuncionalidad } from '../../../../interfaces/config';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip';
 
 export interface basicObject {
     key: string;
@@ -13,7 +14,7 @@ export interface basicObject {
 @Component({
     selector: 'app-upsert-config',
     standalone: true,
-    imports: [ReactiveFormsModule],
+    imports: [ReactiveFormsModule, InfoTooltipComponent],
     templateUrl: './upsert-config.html',
     styleUrls: ['./upsert-config.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -136,6 +137,22 @@ export class UpsertConfigComponent implements OnDestroy {
     /** El módulo elegido está desactivado y no admite parámetros nuevos. */
     moduloInactivo(): boolean {
         return this.moduloSeleccionado()?.activo === false;
+    }
+
+    /** Descripción del módulo elegido, para explicar su alcance bajo el selector. */
+    descripcionModulo(): string {
+        return (this.moduloSeleccionado()?.descripcion || '').trim();
+    }
+
+    /** Funcionalidad elegida en el formulario, si existe en el catálogo. */
+    funcionalidadSeleccionada(): IConfigFuncionalidad | undefined {
+        const id = String(this.form().get('funcionalidadId')?.value ?? '');
+        return this.funcionalidades().find((p) => p.id === id);
+    }
+
+    /** Descripción de la funcionalidad elegida, para explicar su alcance. */
+    descripcionFuncionalidad(): string {
+        return (this.funcionalidadSeleccionada()?.descripcion || '').trim();
     }
 
     get btnText(): string {

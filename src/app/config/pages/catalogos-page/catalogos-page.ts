@@ -11,6 +11,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip';
 import { UpsertCatalogoComponent } from '../../components/upsert-catalogo/upsert-catalogo';
 import { UpsertCatalogoOpcionComponent } from '../../components/upsert-catalogo-opcion/upsert-catalogo-opcion';
 import {
@@ -43,6 +44,7 @@ type ObjetivoEliminacion = {
     RouterLink,
     CustomIconComponent,
     PaginationComponent,
+    InfoTooltipComponent,
     UpsertCatalogoComponent,
     UpsertCatalogoOpcionComponent,
   ],
@@ -270,6 +272,18 @@ export default class CatalogosPageComponent implements OnInit {
   nombreFuncionalidad(funcionalidadId: string): string {
     if (!funcionalidadId) return '—';
     return this.funcionalidades().find((f) => f.id === funcionalidadId)?.nombre || '—';
+  }
+
+  /** Descripción del módulo filtrado; '' cuando no hay selección. */
+  descripcionModulo(moduloId: string): string {
+    if (!moduloId) return '';
+    return (this.modulos().find((m) => m.id === moduloId)?.descripcion || '').trim();
+  }
+
+  /** Descripción de la funcionalidad filtrada; '' cuando no hay selección. */
+  descripcionFuncionalidad(funcionalidadId: string): string {
+    if (!funcionalidadId) return '';
+    return (this.funcionalidades().find((f) => f.id === funcionalidadId)?.descripcion || '').trim();
   }
 
   nombrePadre(catalogo: CatalogoDto): string {

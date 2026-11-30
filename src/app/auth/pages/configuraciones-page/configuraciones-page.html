@@ -23,7 +23,7 @@
 
     <form class="flex flex-wrap items-center gap-3 px-4 py-4 border-b border-primary-light"
         (submit)="$event.preventDefault()">
-        <div>
+        <div class="flex items-center gap-1.5">
             <label for="filtroModulo" class="sr-only">Módulo</label>
             <select id="filtroModulo" (change)="onFiltroModulo($any($event.target).value)"
                 class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
@@ -32,9 +32,11 @@
                 <option [value]="m.id" [selected]="m.id === filtroModuloId()">{{ m.nombre }}</option>
                 }
             </select>
+            <app-info-tooltip [texto]="descripcionModulo(filtroModuloId())"
+                [titulo]="filtroModuloId() ? nombreModulo(filtroModuloId()) : ''" />
         </div>
 
-        <div>
+        <div class="flex items-center gap-1.5">
             <label for="filtroFuncionalidad" class="sr-only">Funcionalidad</label>
             <select id="filtroFuncionalidad" (change)="onFiltroFuncionalidad($any($event.target).value)"
                 class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
@@ -43,6 +45,8 @@
                 <option [value]="p.id" [selected]="p.id === filtroFuncionalidadId()">{{ p.nombre }}</option>
                 }
             </select>
+            <app-info-tooltip [texto]="descripcionFuncionalidad(filtroFuncionalidadId())"
+                [titulo]="filtroFuncionalidadId() ? nombreFuncionalidad(filtroFuncionalidadId()) : ''" />
         </div>
 
         <div class="flex-1 min-w-[240px]">
@@ -111,8 +115,8 @@
                         <td class="px-2 py-2 text-center">{{ (pagination().page - 1) *
                             pagination().pageSize + i + 1 }}</td>
                         <td class="px-2 py-2">{{ c.llave }}</td>
-                        <td class="px-2 py-2">{{ nombreModulo(moduloDeConfig(c)) }}</td>
-                        <td class="px-2 py-2">{{ nombreFuncionalidad(funcionalidadDeConfig(c)) }}</td>
+                        <td class="px-2 py-2" [title]="descripcionModulo(moduloDeConfig(c))">{{ nombreModulo(moduloDeConfig(c)) }}</td>
+                        <td class="px-2 py-2" [title]="descripcionFuncionalidad(funcionalidadDeConfig(c))">{{ nombreFuncionalidad(funcionalidadDeConfig(c)) }}</td>
                         <td class="px-2 py-2">{{ c.tipo }}</td>
                         <td class="px-2 py-2 truncate max-w-[320px]" [title]="c.valor">{{ displayValor(c) }}</td>
                         <td class="px-2 py-2 text-center">

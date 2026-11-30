@@ -185,7 +185,12 @@
                       </div>
                     </td>
                     <td class="px-2 py-2 mp-code text-xs">{{ p.codigo }}</td>
-                    <td class="px-2 py-2 font-medium">{{ p.nombre }}</td>
+                    <td class="px-2 py-2 font-medium">
+                      {{ p.nombre }}
+                      @if (p.descripcion) {
+                        <span class="mt-0.5 block text-[0.7rem] font-normal leading-snug text-primary-light">{{ p.descripcion }}</span>
+                      }
+                    </td>
                     <td class="px-2 py-2 text-center">
                       <div class="inline-flex items-center justify-center gap-2">
                         <label class="relative inline-flex items-center cursor-pointer"

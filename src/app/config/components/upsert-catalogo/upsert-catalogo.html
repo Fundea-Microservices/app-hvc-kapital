@@ -1,7 +1,10 @@
 <form [formGroup]="form()" (ngSubmit)="onSubmit()" class="space-y-4">
   <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <div>
-      <label for="cat-modulo" class="block text-sm font-medium mb-1 text-primary-dark">Módulo</label>
+      <div class="flex items-center gap-1.5 mb-1">
+        <label for="cat-modulo" class="block text-sm font-medium text-primary-dark">Módulo</label>
+        <app-info-tooltip [texto]="descripcionModulo()" [titulo]="moduloSeleccionado()?.nombre || ''" />
+      </div>
       <select id="cat-modulo" formControlName="moduloId"
         (change)="onModuloChange($any($event.target).value)"
         class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white">
@@ -16,7 +19,10 @@
     </div>
 
     <div>
-      <label for="cat-funcionalidad" class="block text-sm font-medium mb-1 text-primary-dark">Funcionalidad</label>
+      <div class="flex items-center gap-1.5 mb-1">
+        <label for="cat-funcionalidad" class="block text-sm font-medium text-primary-dark">Funcionalidad</label>
+        <app-info-tooltip [texto]="descripcionFuncionalidad()" [titulo]="funcionalidadSeleccionada()?.nombre || ''" />
+      </div>
       <select id="cat-funcionalidad" formControlName="funcionalidadId"
         class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
         <option value="" disabled>Seleccione funcionalidad</option>

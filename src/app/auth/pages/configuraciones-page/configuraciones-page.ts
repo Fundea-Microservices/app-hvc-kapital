@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, in
 import { RouterLink } from '@angular/router';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip';
 import { IConfig, IRol, TipoConfiguracion, ROL_DEFAULT_CONFIG_KEY } from '../../../../interfaces/auth';
 import { IConfigModulo, IConfigFuncionalidad } from '../../../../interfaces/config';
 import { IPagination } from '../../../../interfaces/shared';
@@ -26,7 +27,7 @@ const emptyConfig: IConfig = {
 @Component({
   selector: 'app-configuraciones-page',
   standalone: true,
-  imports: [RouterLink, PaginationComponent, UpsertConfigComponent, CustomIconComponent, ModalAutorizacionComponent],
+  imports: [RouterLink, PaginationComponent, UpsertConfigComponent, CustomIconComponent, InfoTooltipComponent, ModalAutorizacionComponent],
   templateUrl: './configuraciones-page.html',
   styleUrl: './configuraciones-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -128,6 +129,18 @@ export default class ConfiguracionesPageComponent {
   nombreFuncionalidad(funcionalidadId: string): string {
     if (!funcionalidadId) return '—';
     return this.funcionalidades().find((p) => p.id === funcionalidadId)?.nombre || '—';
+  }
+
+  /** Descripción del módulo; '' cuando no hay selección o no está definida. */
+  descripcionModulo(moduloId: string): string {
+    if (!moduloId) return '';
+    return (this.modulos().find((m) => m.id === moduloId)?.descripcion || '').trim();
+  }
+
+  /** Descripción de la funcionalidad; '' cuando no hay selección. */
+  descripcionFuncionalidad(funcionalidadId: string): string {
+    if (!funcionalidadId) return '';
+    return (this.funcionalidades().find((p) => p.id === funcionalidadId)?.descripcion || '').trim();
   }
 
   private moduloIdDeFuncionalidad(funcionalidadId: string): string {
