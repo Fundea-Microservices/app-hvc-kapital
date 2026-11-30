@@ -35,12 +35,12 @@
         </div>
 
         <div>
-            <label for="filtroPolitica" class="sr-only">Política</label>
-            <select id="filtroPolitica" (change)="onFiltroPolitica($any($event.target).value)"
+            <label for="filtroFuncionalidad" class="sr-only">Funcionalidad</label>
+            <select id="filtroFuncionalidad" (change)="onFiltroFuncionalidad($any($event.target).value)"
                 class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
-                <option value="">Todas las políticas</option>
-                @for (p of politicasFiltro(); track p.id) {
-                <option [value]="p.id" [selected]="p.id === filtroPoliticaId()">{{ p.nombre }}</option>
+                <option value="">Todas las funcionalidades</option>
+                @for (p of funcionalidadesFiltro(); track p.id) {
+                <option [value]="p.id" [selected]="p.id === filtroFuncionalidadId()">{{ p.nombre }}</option>
                 }
             </select>
         </div>
@@ -55,7 +55,7 @@
                     <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
                 <input id="searchCfg" type="text"
-                    placeholder="Buscar por llave, módulo, política o descripción..."
+                    placeholder="Buscar por llave, módulo, funcionalidad o descripción..."
                     [value]="buscador()" (input)="onSearch($any($event.target).value)"
                     class="w-full pl-9 pr-3 py-2 text-sm rounded border border-primary-light bg-white" />
             </div>
@@ -66,7 +66,7 @@
                 class="btn-hvc-primary px-4 py-2 text-sm rounded">
                 Buscar
             </button>
-            @if (buscador() || filtroModuloId() || filtroPoliticaId()) {
+            @if (buscador() || filtroModuloId() || filtroFuncionalidadId()) {
             <button type="button" (click)="limpiarFiltros()" title="Limpiar filtros"
                 aria-label="Limpiar filtros"
                 class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-primary-light bg-white text-primary-light transition hover:bg-hover hover:text-primary-dark">
@@ -89,7 +89,7 @@
                         <th class="gc-th">#</th>
                         <th class="gc-th gc-th--left">Llave</th>
                         <th class="gc-th gc-th--left">Módulo</th>
-                        <th class="gc-th gc-th--left">Política</th>
+                        <th class="gc-th gc-th--left">Funcionalidad</th>
                         <th class="gc-th gc-th--left">Tipo</th>
                         <th class="gc-th gc-th--left">Valor</th>
                         <th class="gc-th">Activo</th>
@@ -112,7 +112,7 @@
                             pagination().pageSize + i + 1 }}</td>
                         <td class="px-2 py-2">{{ c.llave }}</td>
                         <td class="px-2 py-2">{{ nombreModulo(moduloDeConfig(c)) }}</td>
-                        <td class="px-2 py-2">{{ nombrePolitica(politicaDeConfig(c)) }}</td>
+                        <td class="px-2 py-2">{{ nombreFuncionalidad(funcionalidadDeConfig(c)) }}</td>
                         <td class="px-2 py-2">{{ c.tipo }}</td>
                         <td class="px-2 py-2 truncate max-w-[320px]" [title]="c.valor">{{ displayValor(c) }}</td>
                         <td class="px-2 py-2 text-center">
@@ -170,7 +170,7 @@
             </div>
             <div class="p-4 overflow-y-auto">
                 <app-upsert-config [config]="configEdit()" [nuevo]="nuevoConfig()" [key]="formKey()"
-                    [modulos]="modulos()" [politicas]="politicas()"
+                    [modulos]="modulos()" [funcionalidades]="funcionalidades()"
                     [isLoading]="guardando()" (save)="upsertConfig($event)" (cancel)="closeModal()" />
             </div>
         </div>

@@ -17,7 +17,7 @@ import { ConfigGeneralAuditModalComponent } from '../../components/config-genera
 import { ConfigGeneralHistorialModalComponent } from '../../components/config-general-historial-modal/config-general-historial-modal';
 import { ConfigGeneralService } from '../../../../services/auth/config-general.service';
 import { ConfigGeneralAuthService } from '../../../../services/auth/config-general-auth.service';
-import { DominioService } from '../../../../services/auth/dominio.service';
+import { CatalogoService } from '../../../../services/auth/catalogo.service';
 import { PermisoService } from '../../../../services/auth/permiso.service';
 import { AuthService } from '../../../../services/auth/auth.service';
 import {
@@ -35,7 +35,7 @@ import {
 import {
   CAMPOS_FORMULARIO,
   construirDiffs,
-  etiquetaDominio,
+  etiquetaOpcion,
 } from '../../utils/config-general.utils';
 
 @Component({
@@ -59,7 +59,7 @@ export default class ConfigGeneralPageComponent implements OnInit {
   private readonly toastr = inject(ToastrService);
   private readonly configService = inject(ConfigGeneralService);
   private readonly configAuthService = inject(ConfigGeneralAuthService);
-  private readonly dominioService = inject(DominioService);
+  private readonly catalogoService = inject(CatalogoService);
   private readonly permisoService = inject(PermisoService);
   private readonly authService = inject(AuthService);
 
@@ -128,30 +128,30 @@ export default class ConfigGeneralPageComponent implements OnInit {
   private snapshot = signal<SnapshotConfigGeneral>(null);
   private formValues = signal<SnapshotConfigGeneral>(null);
 
-  private readonly camposDominio = new Set([
+  private readonly camposCatalogo = new Set([
     'codigoCasaCentral',
     'pais',
     'monedaPrincipal',
   ]);
 
-  /** UUID de DominioValor → "código - nombre" para los diffs de auditoría. */
-  private readonly etiquetasDominio = computed(() => {
+  /** UUID de la opción de catálogo → "código - nombre" para los diffs. */
+  private readonly etiquetasCatalogo = computed(() => {
     const mapa = new Map<string, string>();
     for (const item of [
       ...this.casasCentrales(),
       ...this.paises(),
       ...this.monedas(),
     ]) {
-      mapa.set(item.id, etiquetaDominio(item));
+      mapa.set(item.id, etiquetaOpcion(item));
     }
     return mapa;
   });
 
   cambios = computed(() => {
-    const etiquetas = this.etiquetasDominio();
+    const etiquetas = this.etiquetasCatalogo();
     return construirDiffs(this.snapshot(), this.formValues(), CAMPOS_FORMULARIO).map(
       (cambio) => {
-        if (!this.camposDominio.has(cambio.campo)) return cambio;
+        if (!this.camposCatalogo.has(cambio.campo)) return cambio;
         return {
           ...cambio,
           anterior: etiquetas.get(cambio.anterior) ?? cambio.anterior,
@@ -198,15 +198,15 @@ export default class ConfigGeneralPageComponent implements OnInit {
 
     const [config, casas, paises, monedas, permisos] = await Promise.all([
       this.configService.getConfigGeneral(),
-      this.dominioService.getValoresPorCodigo('CASA_CENTRAL'),
-      this.dominioService.getValoresPorCodigo('PAIS'),
-      this.dominioService.getValoresPorCodigo('MONEDA'),
+      this.catalogoService.getOpcionesPorCodigo('CASA_CENTRAL', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('PAIS', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('MONEDA', { todos: true }),
       this.permisoService.getMisPermisos(),
     ]);
 
-    this.casasCentrales.set(casas ?? []);
-    this.paises.set(paises ?? []);
-    this.monedas.set(monedas ?? []);
+    this.casasCentrales.set(casas?.data?.opciones ?? []);
+    this.paises.set(paises?.data?.opciones ?? []);
+    this.monedas.set(monedas?.data?.opciones ?? []);
     this.misPermisos.set(permisos);
 
     if (config) {

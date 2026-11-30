@@ -18,19 +18,19 @@
     </div>
 
     <div>
-      <label class="block text-sm font-medium mb-1 text-primary-dark">Política</label>
-      <select formControlName="politicaId"
+      <label class="block text-sm font-medium mb-1 text-primary-dark">Funcionalidad</label>
+      <select formControlName="funcionalidadId"
         class="w-full px-3 py-2 border rounded-md focus:ring-2 border-primary-light ring-primary">
-        <option value="" disabled>Seleccione una política</option>
-        @for (p of politicasDelModulo(form().get('moduloId')?.value || ''); track p.id) {
+        <option value="" disabled>Seleccione una funcionalidad</option>
+        @for (p of funcionalidadesDelModulo(form().get('moduloId')?.value || ''); track p.id) {
         <option [value]="p.id">{{ p.nombre }}{{ p.activo ? '' : ' — inactiva' }}</option>
         }
       </select>
-      @if (form().get('politicaId')?.touched && form().get('politicaId')?.invalid) {
-      <p class="mt-1 text-xs text-danger">La política es obligatoria.</p>
+      @if (form().get('funcionalidadId')?.touched && form().get('funcionalidadId')?.invalid) {
+      <p class="mt-1 text-xs text-danger">La funcionalidad es obligatoria.</p>
       }
       <p class="mt-1 text-[0.7rem] text-primary-light">
-        Solo se listan las políticas del módulo elegido.
+        Solo se listan las funcionalidades del módulo elegido.
       </p>
     </div>
   </div>
