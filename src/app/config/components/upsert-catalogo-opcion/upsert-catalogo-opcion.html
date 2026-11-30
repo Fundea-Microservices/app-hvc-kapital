@@ -1,0 +1,108 @@
+<form [formGroup]="form()" (ngSubmit)="onSubmit()" class="space-y-4">
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="sm:col-span-2">
+      <label for="opt-nombre" class="block text-sm font-medium mb-1 text-primary-dark">Nombre</label>
+      <input id="opt-nombre" type="text" formControlName="nombre" maxlength="100"
+        placeholder="Ej. Guatemala"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary" />
+      @if (form().get('nombre')?.touched && form().get('nombre')?.invalid) {
+        <div class="mt-1 text-xs text-danger">
+          @if (form().get('nombre')?.errors?.['required']) { <p>El nombre es obligatorio.</p> }
+          @if (form().get('nombre')?.errors?.['maxlength']) { <p>Máximo 100 caracteres.</p> }
+        </div>
+      }
+    </div>
+
+    <div>
+      <label for="opt-codigo" class="block text-sm font-medium mb-1 text-primary-dark">Código</label>
+      <input id="opt-codigo" type="text" formControlName="codigo" maxlength="30"
+        (input)="onCodigoInput($event)" placeholder="GT"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary font-mono" />
+      @if (form().get('codigo')?.touched && form().get('codigo')?.invalid) {
+        <div class="mt-1 text-xs text-danger">
+          @if (form().get('codigo')?.errors?.['required']) { <p>El código es obligatorio.</p> }
+          @if (form().get('codigo')?.errors?.['maxlength']) { <p>Máximo 30 caracteres.</p> }
+          @if (form().get('codigo')?.errors?.['pattern']) { <p>Solo mayúsculas, números, punto, guion y guion bajo.</p> }
+        </div>
+      }
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div>
+      <label for="opt-orden" class="block text-sm font-medium mb-1 text-primary-dark">Orden</label>
+      <input id="opt-orden" type="number" min="1" formControlName="orden"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary tabular-nums" />
+      @if (form().get('orden')?.touched && form().get('orden')?.invalid) {
+        <p class="mt-1 text-xs text-danger">Ingrese un entero mayor o igual a 1.</p>
+      }
+    </div>
+
+    <div class="sm:col-span-2">
+      <label for="opt-catalogo-padre" class="block text-sm font-medium mb-1 text-primary-dark">Catálogo padre</label>
+      <input id="opt-catalogo-padre" type="text" readonly
+        [value]="nombreCatalogoPadre() || (catalogoEsRaiz ? '— Catálogo raíz —' : '')"
+        class="w-full px-3 py-2 text-sm border rounded-md border-primary-light bg-hover/50 text-primary-dark cursor-default" />
+    </div>
+  </div>
+
+  <div>
+    <label for="opt-padre" class="block text-sm font-medium mb-1 text-primary-dark">
+      Opción padre
+      @if (!catalogoEsRaiz) { <span class="text-danger">*</span> }
+    </label>
+    <select id="opt-padre" formControlName="opcionPadreId"
+      class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
+      <option value="">— Sin opción —</option>
+      @for (padre of opcionesPadre(); track padre.id) {
+        <option [value]="padre.id">{{ padre.codigo }} - {{ padre.nombre }}</option>
+      }
+    </select>
+    @if (catalogoEsRaiz) {
+      <p class="mt-1 text-[0.7rem] text-primary-light">
+        El catálogo es raíz: sus opciones no llevan opción padre.
+      </p>
+    } @else if (form().get('opcionPadreId')?.touched && form().get('opcionPadreId')?.invalid) {
+      <p class="mt-1 text-xs text-danger">Debe seleccionar una opción padre.</p>
+    } @else {
+      <p class="mt-1 text-[0.7rem] text-primary-light">
+        Solo se listan opciones activas del catálogo padre.
+      </p>
+    }
+  </div>
+
+  <div class="flex flex-wrap items-center gap-6 pt-1">
+    <label class="relative inline-flex items-center cursor-pointer gap-3">
+      <input type="checkbox" formControlName="activo" class="sr-only peer" />
+      <span class="w-10 h-5 rounded-full transition-colors bg-gray-light peer-checked:bg-accent-gold
+        peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+      <span class="absolute left-0.5 top-0.5 size-4 bg-white rounded-full shadow-md
+        transition-transform peer-checked:translate-x-5"></span>
+      <span class="text-sm font-medium text-primary-dark">Activo</span>
+    </label>
+
+    <label class="relative inline-flex items-center cursor-pointer gap-3">
+      <input type="checkbox" formControlName="porDefecto" class="sr-only peer" />
+      <span class="w-10 h-5 rounded-full transition-colors bg-gray-light peer-checked:bg-accent-gold
+        peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+      <span class="absolute left-0.5 top-0.5 size-4 bg-white rounded-full shadow-md
+        transition-transform peer-checked:translate-x-5"></span>
+      <span class="text-sm font-medium text-primary-dark">Por defecto</span>
+    </label>
+  </div>
+
+  <p class="text-[0.7rem] text-primary-light">
+    “Por defecto” es exclusivo por rama: al marcarlo se desmarca la opción hermana de la misma rama.
+  </p>
+
+  <div class="flex items-center justify-end gap-2 pt-1">
+    <button type="button" (click)="onCancel()" [disabled]="isLoading()"
+      class="px-4 py-2 text-sm rounded border border-primary-light bg-white disabled:opacity-50">
+      Cancelar
+    </button>
+    <button type="submit" [disabled]="isLoading()"
+      class="btn-hvc-primary px-4 py-2 text-sm rounded disabled:opacity-50 disabled:cursor-not-allowed">
+      {{ btnText }}
+    </button>
+  </div>
+</form>

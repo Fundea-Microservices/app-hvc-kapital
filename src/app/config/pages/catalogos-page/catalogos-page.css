@@ -1,0 +1,5 @@
+/* La página reutiliza las clases globales del tema (gc-table, btn-hvc-primary).
+   Solo se fija un ancho mínimo para que las columnas no se compriman. */
+.gc-table {
+  min-width: 900px;
+}
