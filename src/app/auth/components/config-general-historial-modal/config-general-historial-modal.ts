@@ -13,7 +13,7 @@ import { CustomIconComponent } from '../../../shared/components/custom-icon/cust
 import { PaginationComponent } from '../../../shared/components/pagination/pagination';
 import { TimezoneDatePipe } from '../../../shared/pipes/timezone-date.pipe';
 import { ConfigGeneralService } from '../../../../services/auth/config-general.service';
-import { DominioService } from '../../../../services/auth/dominio.service';
+import { CatalogoService } from '../../../../services/auth/catalogo.service';
 import {
   AccionBitacoraConfig,
   BitacoraConfigGeneralDto,
@@ -24,7 +24,7 @@ import { IPagination } from '../../../../interfaces/shared';
 import {
   CambioConfig,
   construirDiffsBitacora,
-  etiquetaDominio,
+  etiquetaOpcion,
   normalizarCampos,
 } from '../../utils/config-general.utils';
 
@@ -38,7 +38,7 @@ import {
 export class ConfigGeneralHistorialModalComponent {
   private readonly fb = inject(FormBuilder);
   private readonly configService = inject(ConfigGeneralService);
-  private readonly dominioService = inject(DominioService);
+  private readonly catalogoService = inject(CatalogoService);
 
   visible = input<boolean>(false);
   close = output<void>();
@@ -47,8 +47,8 @@ export class ConfigGeneralHistorialModalComponent {
   eventos = signal<BitacoraConfigGeneralDto[]>([]);
   pagination = signal<IPagination>({ page: 1, pageSize: 10, totalItems: 0 });
 
-  /** id y código de cada valor de dominio → "código - nombre" para los diffs. */
-  private readonly etiquetasDominio = signal<Record<string, string>>({});
+  /** id y código de cada opción de catálogo → "código - nombre" para los diffs. */
+  private readonly etiquetasCatalogo = signal<Record<string, string>>({});
   private etiquetasCargadas = false;
 
   readonly acciones: AccionBitacoraConfig[] = ['INSERT', 'UPDATE', 'SOFT_DELETE'];
@@ -74,7 +74,7 @@ export class ConfigGeneralHistorialModalComponent {
         // seguimiento para evitar re-disparos del efecto.
         untracked(() => {
           void this.cargar(1);
-          void this.cargarEtiquetasDominio();
+          void this.cargarEtiquetasCatalogo();
         });
       }
     });
@@ -144,16 +144,20 @@ export class ConfigGeneralHistorialModalComponent {
     if (event.key === 'Escape') this.cerrar();
   }
 
-  private async cargarEtiquetasDominio(): Promise<void> {
+  private async cargarEtiquetasCatalogo(): Promise<void> {
     if (this.etiquetasCargadas) return;
     this.etiquetasCargadas = true;
 
     const [casas, paises, monedas] = await Promise.all([
-      this.dominioService.getValoresPorCodigo('CASA_CENTRAL'),
-      this.dominioService.getValoresPorCodigo('PAIS'),
-      this.dominioService.getValoresPorCodigo('MONEDA'),
+      this.catalogoService.getOpcionesPorCodigo('CASA_CENTRAL', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('PAIS', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('MONEDA', { todos: true }),
     ]);
-    const items = [...(casas ?? []), ...(paises ?? []), ...(monedas ?? [])];
+    const items = [
+      ...(casas?.data?.opciones ?? []),
+      ...(paises?.data?.opciones ?? []),
+      ...(monedas?.data?.opciones ?? []),
+    ];
     if (items.length === 0) {
       // Permite reintentar en la próxima apertura si falló la carga.
       this.etiquetasCargadas = false;
@@ -162,19 +166,19 @@ export class ConfigGeneralHistorialModalComponent {
 
     const mapa: Record<string, string> = {};
     for (const item of items) {
-      const etiqueta = etiquetaDominio(item);
+      const etiqueta = etiquetaOpcion(item);
       mapa[item.id] = etiqueta;
       mapa[item.codigo] = etiqueta;
     }
-    this.etiquetasDominio.set(mapa);
+    this.etiquetasCatalogo.set(mapa);
   }
 
-  private readonly camposDominio = new Set(['codigoCasaCentral', 'pais', 'monedaPrincipal']);
+  private readonly camposCatalogo = new Set(['codigoCasaCentral', 'pais', 'monedaPrincipal']);
 
   diffsDe(evento: BitacoraConfigGeneralDto): CambioConfig[] {
-    const etiquetas = this.etiquetasDominio();
+    const etiquetas = this.etiquetasCatalogo();
     return construirDiffsBitacora(evento).map((d) => {
-      if (!this.camposDominio.has(d.campo)) return d;
+      if (!this.camposCatalogo.has(d.campo)) return d;
       return {
         ...d,
         anterior: etiquetas[d.anterior] ?? d.anterior,

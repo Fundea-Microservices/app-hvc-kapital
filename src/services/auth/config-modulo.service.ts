@@ -23,13 +23,13 @@ export type ConfigModuloResponse = ApiResponse<IConfigModulo>;
 export type ConfigModuloListResponse = ApiResponse<IConfigModulo[]>;
 
 /**
- * Catálogo de módulos de configuración (`/config/modulos`).
+ * Catálogo de módulos de configuración (`/modulos`).
  * Las escrituras re-lanzan el 428 para que la página abra el modal de PIN.
  */
 @Injectable({ providedIn: 'root' })
 export class ConfigModuloService extends HttpService {
   private readonly endpoints = {
-    base: '/config/modulos',
+    base: '/modulos',
   };
 
   constructor(http: HttpClient, private toastr: ToastrService) {
@@ -114,7 +114,7 @@ export class ConfigModuloService extends HttpService {
   }
 
   /**
-   * PATCH /config/modulos/reorder
+   * PATCH /modulos/reorder
    * El backend desplaza transaccionalmente a los demás módulos vivos.
    */
   async reorderModulo(payload: ReorderConfigDto): Promise<ConfigModuloResponse | null> {

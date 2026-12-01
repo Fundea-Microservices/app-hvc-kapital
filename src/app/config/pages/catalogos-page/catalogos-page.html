@@ -1,0 +1,394 @@
+<nav class="mb-4" aria-label="breadcrumb">
+  <ol class="flex flex-wrap text-sm text-primary-dark">
+    <li class="flex items-center">
+      <a routerLink="/dashboard" class="text-primary hover:underline">Inicio</a>
+      <span class="mx-2">></span>
+    </li>
+    <li class="flex items-center">
+      <a routerLink="/dashboard/config" class="text-primary hover:underline">Configuración</a>
+      <span class="mx-2">></span>
+    </li>
+    <li class="flex items-center text-primary-light">Catálogos maestros</li>
+  </ol>
+</nav>
+
+<div class="shadow rounded-lg border border-primary-light">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-primary-light">
+    <div>
+      <h2 class="text-lg font-semibold text-primary-dark">Catálogos maestros</h2>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" (click)="descargarPlantilla()"
+        class="px-4 py-2 text-sm rounded border border-primary-light bg-white text-primary-dark hover:bg-hover">
+        Descargar plantilla
+      </button>
+      <button type="button" (click)="abrirModalCrearCatalogo()"
+        class="btn-hvc-primary px-4 py-2 text-sm rounded">
+        Nuevo catálogo
+      </button>
+    </div>
+  </div>
+
+  <form class="flex flex-wrap items-center gap-3 px-4 py-4 border-b border-primary-light"
+    (submit)="$event.preventDefault()">
+    <div class="flex items-center gap-1.5">
+      <label for="filtroModulo" class="sr-only">Módulo</label>
+      <select id="filtroModulo" (change)="onFiltroModulo($any($event.target).value)"
+        class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
+        <option value="">Todos los módulos</option>
+        @for (m of modulos(); track m.id) {
+          <option [value]="m.id" [selected]="m.id === filtroModuloId()">{{ m.nombre }}</option>
+        }
+      </select>
+      <app-info-tooltip [texto]="descripcionModulo(filtroModuloId())"
+        [titulo]="filtroModuloId() ? nombreModulo(filtroModuloId()) : ''" />
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <label for="filtroFuncionalidad" class="sr-only">Funcionalidad</label>
+      <select id="filtroFuncionalidad" (change)="onFiltroFuncionalidad($any($event.target).value)"
+        [disabled]="!filtroModuloId()"
+        class="px-3 py-2 text-sm rounded border border-primary-light bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
+        <option value="">Todas las funcionalidades</option>
+        @for (f of funcionalidadesFiltro(); track f.id) {
+          <option [value]="f.id" [selected]="f.id === filtroFuncionalidadId()">{{ f.nombre }}</option>
+        }
+      </select>
+      <app-info-tooltip [texto]="descripcionFuncionalidad(filtroFuncionalidadId())"
+        [titulo]="filtroFuncionalidadId() ? nombreFuncionalidad(filtroFuncionalidadId()) : ''" />
+    </div>
+
+    <div class="flex-1 min-w-[240px]">
+      <label for="buscarCatalogo" class="sr-only">Buscar</label>
+      <div class="relative">
+        <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-primary-light"
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="buscarCatalogo" type="text" placeholder="Buscar por nombre o código..."
+          [value]="busqueda()" (input)="onSearch($any($event.target).value)"
+          class="w-full pl-9 pr-3 py-2 text-sm rounded border border-primary-light bg-white" />
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button type="button" (click)="onSearch(busqueda())"
+        class="btn-hvc-primary px-4 py-2 text-sm rounded">
+        Buscar
+      </button>
+      @if (busqueda() || filtroModuloId() || filtroFuncionalidadId()) {
+        <button type="button" (click)="limpiarFiltros()" title="Limpiar filtros"
+          aria-label="Limpiar filtros"
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-primary-light bg-white text-primary-light transition hover:bg-hover hover:text-primary-dark">
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+        </button>
+      }
+    </div>
+  </form>
+
+  <div class="p-4">
+    <div class="overflow-x-auto">
+      <table class="gc-table min-w-full text-left">
+        <thead>
+          <tr>
+            <th class="gc-th w-12">#</th>
+            <th class="gc-th gc-th--left">Módulo</th>
+            <th class="gc-th gc-th--left">Funcionalidad</th>
+            <th class="gc-th gc-th--left">Nombre</th>
+            <th class="gc-th gc-th--left">Catálogo padre</th>
+            <th class="gc-th gc-th--left">Código</th>
+            <th class="gc-th">Activo</th>
+            <th class="gc-th">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (isLoading()) {
+            <tr>
+              <td colspan="8" class="px-4 py-8 text-center text-primary-light">Cargando catálogos...</td>
+            </tr>
+          } @else if (catalogosFiltrados().length === 0) {
+            <tr>
+              <td colspan="8" class="px-4 py-8 text-center text-primary-light">
+                {{ catalogos().length === 0 ? 'No se encontraron catálogos' : 'Ningún catálogo coincide con los filtros' }}
+              </td>
+            </tr>
+          } @else {
+            @for (c of getPageSlice(); track c.id; let i = $index) {
+              <tr [class.opacity-60]="!c.activo">
+                <td class="px-2 py-2 text-center">
+                  {{ (pagination().page - 1) * pagination().pageSize + i + 1 }}
+                </td>
+                <td class="px-2 py-2">{{ nombreModulo(moduloDeCatalogo(c)) }}</td>
+                <td class="px-2 py-2">{{ nombreFuncionalidad(c.funcionalidadId) }}</td>
+                <td class="px-2 py-2 font-medium">{{ c.nombre }}</td>
+                <td class="px-2 py-2 text-xs">{{ nombrePadre(c) }}</td>
+                <td class="px-2 py-2 font-mono text-xs">{{ c.codigo }}</td>
+                <td class="px-2 py-2 text-center">
+                  <label [for]="'switch-cat-' + c.id" class="relative inline-block w-9 h-5 cursor-pointer">
+                    <input type="checkbox" [id]="'switch-cat-' + c.id" [checked]="c.activo"
+                      (change)="cambiarActivoCatalogo(c, $any($event.target).checked)" class="peer sr-only">
+                    <span class="absolute inset-0 rounded-full transition-colors bg-gray-light
+                      peer-checked:bg-accent-gold peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+                    <span class="absolute top-0.5 left-0.5 size-4 bg-white rounded-full shadow
+                      transition-transform peer-checked:translate-x-4"></span>
+                  </label>
+                </td>
+                <td class="px-2 py-2 text-center whitespace-nowrap">
+                  <div class="inline-flex items-center gap-1">
+                    <button type="button" (click)="abrirOpciones(c)"
+                      class="px-2 py-1 rounded text-xs transition bg-white border border-primary-light text-primary-dark hover:bg-hover"
+                      [attr.aria-label]="'Gestionar opciones de ' + c.nombre" title="Opciones">
+                      Opciones
+                    </button>
+                    <button type="button" (click)="abrirModalEditarCatalogo(c)"
+                      class="px-2 py-1 rounded text-xs transition bg-primary text-white hover:opacity-90"
+                      [attr.aria-label]="'Editar catálogo ' + c.nombre" title="Editar catálogo">
+                      <app-custom-icon name="square-pen" color="#ffffff" [size]="16"></app-custom-icon>
+                    </button>
+                    <button type="button" (click)="confirmarEliminarCatalogo(c)"
+                      class="px-2 py-1 rounded text-xs transition bg-danger text-white hover:opacity-90"
+                      [attr.aria-label]="'Eliminar catálogo ' + c.nombre" title="Eliminar catálogo">
+                      <app-custom-icon name="trash-2" color="#ffffff" [size]="16"></app-custom-icon>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (pagination().totalItems > 0) {
+      <div class="mt-4 flex justify-center items-center">
+        <app-pagination [paginationObj]="pagination()" (changePage)="onChangePage($event)" [showText]="true" />
+      </div>
+    }
+  </div>
+</div>
+
+<!-- MODAL: CREAR / EDITAR CATÁLOGO -->
+<div #upsertCatalogoModal id="hs-upsert-catalogo"
+  class="hs-overlay hidden size-full fixed top-0 start-0 z-80 overflow-x-hidden overflow-y-auto pointer-events-none"
+  role="dialog" tabindex="-1" aria-labelledby="hs-upsert-catalogo-label">
+  <div
+    class="hs-overlay-open:mt-7 hs-overlay-open:opacity-100 hs-overlay-open:duration-500 mt-0 opacity-0 ease-out transition-all sm:max-w-xl sm:w-full m-3 sm:mx-auto">
+    <div class="max-h-full overflow-hidden flex flex-col bg-white shadow-2xs rounded-xl pointer-events-auto border border-primary-light">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 id="hs-upsert-catalogo-label" class="font-bold text-primary-dark">{{ tituloModalCatalogo() }}</h3>
+        <button type="button" (click)="cerrarModalCatalogo()"
+          class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto">
+        <app-upsert-catalogo
+          [catalogo]="catalogoEdit()"
+          [nuevo]="nuevoCatalogo()"
+          [isLoading]="guardandoCatalogo()"
+          [modulos]="modulos()"
+          [funcionalidades]="funcionalidades()"
+          [catalogosPadre]="catalogosPadre()"
+          [opcionesRegistradas]="opcionesRegistradas()"
+          [formKey]="formKeyCatalogo()"
+          (save)="guardarCatalogo($event)"
+          (cancel)="cerrarModalCatalogo()" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: OPCIONES DEL CATÁLOGO -->
+<div #opcionesModal id="hs-opciones-catalogo"
+  class="hs-overlay hidden size-full fixed top-0 start-0 z-80 overflow-x-hidden overflow-y-auto pointer-events-none"
+  role="dialog" tabindex="-1" aria-labelledby="hs-opciones-catalogo-label">
+  <div
+    class="hs-overlay-open:mt-7 hs-overlay-open:opacity-100 hs-overlay-open:duration-500 mt-0 opacity-0 ease-out transition-all sm:max-w-4xl sm:w-full m-3 sm:mx-auto">
+    <div class="max-h-[90vh] overflow-hidden flex flex-col bg-white shadow-2xs rounded-xl pointer-events-auto border border-primary-light">
+      <div class="flex justify-between items-start gap-3 py-3 px-4 border-b border-primary-light">
+        <div class="min-w-0">
+          <h3 id="hs-opciones-catalogo-label" class="font-bold text-primary-dark">Opciones del catálogo</h3>
+          <p class="text-xs text-primary-light truncate">
+            {{ catalogoOpciones()?.nombre }} ({{ catalogoOpciones()?.codigo }})
+            · Módulo: {{ nombreModulo(moduloDeCatalogo(catalogoOpciones())) }}
+            &gt; {{ nombreFuncionalidad(catalogoOpciones()?.funcionalidadId || '') }}
+            | Catálogo padre: {{ nombreCatalogoPadre() || 'Ninguno' }}
+          </p>
+        </div>
+        <button type="button" (click)="cerrarModalOpciones()"
+          class="size-8 shrink-0 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 py-3 px-4 border-b border-primary-light">
+        <div class="relative w-full sm:w-72">
+          <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-primary-light"
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" placeholder="Buscar opción por nombre o código..."
+            [value]="busquedaOpciones()" (input)="onBuscarOpciones($any($event.target).value)"
+            class="w-full pl-9 pr-3 py-2 text-sm rounded border border-primary-light bg-white" />
+        </div>
+        <button type="button" (click)="abrirModalCrearOpcion()"
+          class="btn-hvc-primary px-4 py-2 text-sm rounded whitespace-nowrap">
+          Nueva opción
+        </button>
+      </div>
+
+      <div class="overflow-auto flex-1">
+        <table class="gc-table min-w-full text-left">
+          <thead>
+            <tr>
+              <th class="gc-th w-20">Orden</th>
+              <th class="gc-th gc-th--left">Opción padre</th>
+              <th class="gc-th gc-th--left">Nombre</th>
+              <th class="gc-th gc-th--left">Código</th>
+              <th class="gc-th">Por defecto</th>
+              <th class="gc-th">Activo</th>
+              <th class="gc-th w-28">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (isLoadingOpciones()) {
+              <tr>
+                <td colspan="7" class="px-4 py-8 text-center text-primary-light">Cargando opciones...</td>
+              </tr>
+            } @else if (opcionesFiltradas().length === 0) {
+              <tr>
+                <td colspan="7" class="px-4 py-8 text-center text-primary-light">
+                  {{ opciones().length === 0 ? 'Este catálogo aún no tiene opciones' : 'Ninguna opción coincide con la búsqueda' }}
+                </td>
+              </tr>
+            } @else {
+              @for (o of opcionesFiltradas(); track o.id) {
+                <tr [class.opacity-60]="!o.activo">
+                  <td class="px-2 py-2 text-center tabular-nums">{{ o.orden }}</td>
+                  <td class="px-2 py-2 text-xs">{{ nombreOpcionPadre(o) }}</td>
+                  <td class="px-2 py-2 font-medium">{{ o.nombre }}</td>
+                  <td class="px-2 py-2 font-mono text-xs">{{ o.codigo }}</td>
+                  <td class="px-2 py-2 text-center">
+                    @if (o.porDefecto) {
+                      <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[0.7rem] font-medium bg-accent-gold/20 text-primary-dark">Sí</span>
+                    } @else {
+                      <span class="text-primary-light">—</span>
+                    }
+                  </td>
+                  <td class="px-2 py-2 text-center">
+                    <label [for]="'switch-opc-' + o.id" class="relative inline-block w-9 h-5 cursor-pointer">
+                      <input type="checkbox" [id]="'switch-opc-' + o.id" [checked]="o.activo"
+                        (change)="cambiarActivoOpcion(o, $any($event.target).checked)" class="peer sr-only">
+                      <span class="absolute inset-0 rounded-full transition-colors bg-gray-light
+                        peer-checked:bg-accent-gold peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+                      <span class="absolute top-0.5 left-0.5 size-4 bg-white rounded-full shadow
+                        transition-transform peer-checked:translate-x-4"></span>
+                    </label>
+                  </td>
+                  <td class="px-2 py-2 text-center whitespace-nowrap">
+                    <div class="inline-flex items-center gap-1">
+                      <button type="button" (click)="abrirModalEditarOpcion(o)"
+                        class="px-2 py-1 rounded text-xs transition bg-primary text-white hover:opacity-90"
+                        [attr.aria-label]="'Editar opción ' + o.nombre" title="Editar opción">
+                        <app-custom-icon name="square-pen" color="#ffffff" [size]="16"></app-custom-icon>
+                      </button>
+                      <button type="button" (click)="confirmarEliminarOpcion(o)"
+                        class="px-2 py-1 rounded text-xs transition bg-danger text-white hover:opacity-90"
+                        [attr.aria-label]="'Eliminar opción ' + o.nombre" title="Eliminar opción">
+                        <app-custom-icon name="trash-2" color="#ffffff" [size]="16"></app-custom-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex justify-end items-center gap-2 py-3 px-4 border-t border-primary-light">
+        <button type="button" (click)="cerrarModalOpciones()"
+          class="px-4 py-2 text-sm rounded border border-primary-light bg-white">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CREAR / EDITAR OPCIÓN -->
+<!-- isClosePrev: false mantiene abierto el modal de opciones del catálogo. -->
+<div #opcionFormModal id="hs-upsert-opcion"
+  data-hs-overlay-options='{"isClosePrev": false}'
+  class="hs-overlay hidden size-full fixed top-0 start-0 z-90 overflow-x-hidden overflow-y-auto pointer-events-none"
+  role="dialog" tabindex="-1" aria-labelledby="hs-upsert-opcion-label">
+  <div
+    class="hs-overlay-open:mt-7 hs-overlay-open:opacity-100 hs-overlay-open:duration-500 mt-0 opacity-0 ease-out transition-all sm:max-w-xl sm:w-full m-3 sm:mx-auto">
+    <div class="max-h-full overflow-hidden flex flex-col bg-white shadow-2xs rounded-xl pointer-events-auto border border-primary-light">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 id="hs-upsert-opcion-label" class="font-bold text-primary-dark">{{ tituloModalOpcion() }}</h3>
+        <button type="button" (click)="cerrarModalOpcion()"
+          class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto">
+        <app-upsert-catalogo-opcion
+          [opcion]="opcionEdit()"
+          [nuevo]="nuevaOpcion()"
+          [isLoading]="guardandoOpcion()"
+          [catalogo]="catalogoOpciones()"
+          [opciones]="opciones()"
+          [opcionesPadre]="opcionesPadre()"
+          [nombreCatalogoPadre]="nombreCatalogoPadre()"
+          [formKey]="formKeyOpcion()"
+          (save)="guardarOpcion($event)"
+          (cancel)="cerrarModalOpcion()" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: CONFIRMAR ELIMINACIÓN -->
+<!-- isClosePrev: false mantiene abierto el modal desde el que se invoca. -->
+<div #deleteModal id="hs-delete-catalogo"
+  data-hs-overlay-options='{"isClosePrev": false}'
+  class="hs-overlay hidden size-full fixed top-0 start-0 z-90 overflow-x-hidden overflow-y-auto pointer-events-none"
+  role="dialog" tabindex="-1" aria-labelledby="hs-delete-catalogo-label">
+  <div
+    class="hs-overlay-open:mt-7 hs-overlay-open:opacity-100 hs-overlay-open:duration-500 mt-0 opacity-0 ease-out transition-all sm:max-w-lg sm:w-full m-3 sm:mx-auto">
+    <div class="max-h-full overflow-hidden flex flex-col bg-white shadow-2xs rounded-xl pointer-events-auto border border-primary-light">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 id="hs-delete-catalogo-label" class="font-bold text-primary-dark">
+          {{ objetivoEliminacion()?.tipo === 'catalogo' ? 'Eliminar catálogo' : 'Eliminar opción' }}
+        </h3>
+        <button type="button" (click)="cerrarModalEliminar()"
+          class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4">
+        <div class="text-sm rounded-lg p-4 bg-danger/10 text-primary-dark" role="alert">
+          ¿Está seguro de eliminar {{ objetivoEliminacion()?.tipo === 'catalogo' ? 'el catálogo' : 'la opción' }}
+          <strong>{{ objetivoEliminacion()?.nombre }}</strong>
+          (<span class="font-mono">{{ objetivoEliminacion()?.codigo }}</span>)?
+          <p class="mt-2 text-xs text-primary-light">
+            Se desactiva y se oculta del catálogo. El sistema rechazará la eliminación si
+            conserva dependencias activas; en ese caso use el interruptor de estado para
+            desactivarlo.
+          </p>
+        </div>
+      </div>
+      <div class="flex justify-end items-center gap-x-2 py-3 px-4 border-t border-primary-light">
+        <button type="button" (click)="cerrarModalEliminar()" [disabled]="eliminando()"
+          class="py-2 px-3 text-sm rounded-lg bg-white border border-primary-light disabled:opacity-50">
+          Cancelar
+        </button>
+        <button type="button" (click)="ejecutarEliminacion()" [disabled]="eliminando()"
+          class="py-2 px-3 text-sm rounded-lg text-white bg-danger disabled:opacity-50">
+          Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

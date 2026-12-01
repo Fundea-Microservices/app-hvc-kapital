@@ -3,33 +3,20 @@
 // Guía: docs/GUIA-INTEGRACION-CONFIG-GENERAL-WEB.md
 // ============================================================================
 
-// ─── Dominios ───────────────────────────────────────────────────────────────
+import {
+  CatalogoOpcionDto,
+  CodigoCatalogoConfig,
+} from './catalogos';
 
-export type CodigoDominioConfig = 'CASA_CENTRAL' | 'PAIS' | 'MONEDA';
+// ─── Catálogos maestros ─────────────────────────────────────────────────────
 
-/** Ítem devuelto por GET /dominios/:codigo/valores (atributos ya parseado). */
-export interface DominioValorItemDto {
-  id: string;
-  dominioId: string;
-  padreId: string | null;
-  codigo: string;
-  nombre: string;
-  valor: string;
-  ordenMenu: number;
-  atributos: Record<string, unknown> | null;
-  activo: boolean;
-  created_at: string;
-  updated_at: string | null;
-  deleted_at: string | null;
-}
+export type CodigoDominioConfig = CodigoCatalogoConfig;
 
-/**
- * Objeto DominioValor anidado en GET /config-general.
- * Ojo: aquí `atributos` llega como STRING JSON sin parsear.
- */
-export interface DominioValorAnidadoDto extends Omit<DominioValorItemDto, 'atributos'> {
-  atributos: string | null;
-}
+/** Opción de catálogo usada en los selectores institucionales. */
+export type DominioValorItemDto = CatalogoOpcionDto;
+
+/** Objeto de catálogo anidado en GET /config-general (plano, sin atributos). */
+export type DominioValorAnidadoDto = CatalogoOpcionDto;
 
 // ─── ConfigGeneral ──────────────────────────────────────────────────────────
 

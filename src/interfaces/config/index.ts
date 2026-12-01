@@ -53,10 +53,10 @@ export interface ICarouselSlide {
 }
 
 // ============================================================================
-// MÓDULOS Y POLÍTICAS DE CONFIGURACIÓN (auth.ConfigModulo / auth.ConfigPolitica)
+// MÓDULOS Y FUNCIONALIDADES DE CONFIGURACIÓN (auth.ConfigModulo / auth.ConfigFuncionalidad)
 // ============================================================================
 
-/** Módulo de primer nivel que agrupa políticas de configuración. */
+/** Módulo de primer nivel que agrupa funcionalidades de configuración. */
 export interface IConfigModulo {
   id: string;
   /** Código natural en mayúsculas (ej. MOD_CREDITOS). */
@@ -71,12 +71,12 @@ export interface IConfigModulo {
   created_at: string;
   updated_at?: string | null;
   deleted_at?: string | null;
-  /** Solo llega en GET /config/modulos/:id (políticas activas). */
-  politicas?: IConfigPolitica[];
+  /** Solo llega en GET /modulos/:id (funcionalidades activas). */
+  funcionalidades?: IConfigFuncionalidad[];
 }
 
-/** Política de segundo nivel; pertenece a un único módulo. */
-export interface IConfigPolitica {
+/** Funcionalidad de segundo nivel; pertenece a un único módulo. */
+export interface IConfigFuncionalidad {
   id: string;
   moduloId: string;
   codigo: string;
@@ -92,7 +92,7 @@ export interface IConfigPolitica {
   deleted_at?: string | null;
 }
 
-/** Campos aceptados por POST /config/modulos (el backend normaliza el código). */
+/** Campos aceptados por POST /modulos (el backend normaliza el código). */
 export interface ConfigModuloPayload {
   codigo: string;
   nombre: string;
@@ -102,8 +102,8 @@ export interface ConfigModuloPayload {
   activo?: boolean;
 }
 
-/** Campos aceptados por POST /config/politicas. */
-export interface ConfigPoliticaPayload {
+/** Campos aceptados por POST /config/funcionalidades. */
+export interface ConfigFuncionalidadPayload {
   moduloId: string;
   codigo: string;
   nombre: string;
@@ -112,15 +112,15 @@ export interface ConfigPoliticaPayload {
   activo?: boolean;
 }
 
-/** Body de PATCH /config/modulos/reorder y /config/politicas/reorder. */
+/** Body de PATCH /modulos/reorder y /config/funcionalidades/reorder. */
 export interface ReorderConfigDto {
   id: string;
   nuevoOrden: number;
 }
 
-/** Respuesta de GET /config/politicas/:politicaId/modulo. */
-export interface IConfigPoliticaModulo {
-  politicaId: string;
+/** Respuesta de GET /config/funcionalidades/:funcionalidadId/modulo. */
+export interface IConfigFuncionalidadModulo {
+  funcionalidadId: string;
   moduloId: string;
   modulo: IConfigModulo;
 }

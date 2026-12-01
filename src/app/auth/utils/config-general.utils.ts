@@ -94,8 +94,8 @@ export function construirDiffsBitacora(evento: {
   }));
 }
 
-/** Etiqueta de un DominioValor para selects y diffs. */
-export function etiquetaDominio(item: { codigo: string; nombre: string } | undefined): string {
+/** Etiqueta de una opción de catálogo para selects y diffs. */
+export function etiquetaOpcion(item: { codigo: string; nombre: string } | undefined): string {
   if (!item) return '';
   return `${item.codigo} - ${item.nombre}`;
 }

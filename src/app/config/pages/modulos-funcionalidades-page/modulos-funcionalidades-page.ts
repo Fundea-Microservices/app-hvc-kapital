@@ -12,45 +12,45 @@ import { RouterLink } from '@angular/router';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
 import { ModalAutorizacionComponent } from '../../../auth/components/modal-autorizacion/modal-autorizacion';
 import { UpsertConfigModuloComponent } from '../../components/upsert-config-modulo/upsert-config-modulo';
-import { UpsertConfigPoliticaComponent } from '../../components/upsert-config-politica/upsert-config-politica';
+import { UpsertConfigFuncionalidadComponent } from '../../components/upsert-config-funcionalidad/upsert-config-funcionalidad';
 import {
   ConfigModuloPayload,
-  ConfigPoliticaPayload,
+  ConfigFuncionalidadPayload,
   IConfigModulo,
-  IConfigPolitica,
+  IConfigFuncionalidad,
 } from '../../../../interfaces/config';
 import { ConfigModuloService } from '../../../../services/auth/config-modulo.service';
-import { ConfigPoliticaService } from '../../../../services/auth/config-politica.service';
+import { ConfigFuncionalidadService } from '../../../../services/auth/config-funcionalidad.service';
 import { AutorizacionService } from '../../../../services/auth/autorizacion.service';
 
 @Component({
-  selector: 'app-modulos-politicas-page',
+  selector: 'app-modulos-funcionalidades-page',
   standalone: true,
   imports: [
     RouterLink,
     CustomIconComponent,
     UpsertConfigModuloComponent,
-    UpsertConfigPoliticaComponent,
+    UpsertConfigFuncionalidadComponent,
     ModalAutorizacionComponent,
   ],
-  templateUrl: './modulos-politicas-page.html',
-  styleUrl: './modulos-politicas-page.css',
+  templateUrl: './modulos-funcionalidades-page.html',
+  styleUrl: './modulos-funcionalidades-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export default class ModulosPoliticasPageComponent implements OnInit {
+export default class ModulosFuncionalidadesPageComponent implements OnInit {
   private readonly moduloService = inject(ConfigModuloService);
-  private readonly politicaService = inject(ConfigPoliticaService);
+  private readonly funcionalidadService = inject(ConfigFuncionalidadService);
   readonly autorizacionService = inject(AutorizacionService);
 
   modulos = signal<IConfigModulo[]>([]);
-  politicas = signal<IConfigPolitica[]>([]);
+  funcionalidades = signal<IConfigFuncionalidad[]>([]);
   moduloSeleccionadoId = signal<string>('');
 
   busquedaModulos = signal('');
-  busquedaPoliticas = signal('');
+  busquedaFuncionalidades = signal('');
 
   isLoadingModulos = signal(true);
-  isLoadingPoliticas = signal(true);
+  isLoadingFuncionalidades = signal(true);
 
   // ── CRUD de módulos (Paso 2) ──────────────────────────────────────────
   moduloEdit = signal<IConfigModulo | null>(null);
@@ -67,30 +67,30 @@ export default class ModulosPoliticasPageComponent implements OnInit {
     return (ordenes.length ? Math.max(...ordenes) : 0) + 1;
   });
 
-  // ── CRUD de políticas (Paso 3) ────────────────────────────────────────
-  politicaEdit = signal<IConfigPolitica | null>(null);
-  nuevaPolitica = signal(true);
-  guardandoPolitica = signal(false);
-  formKeyPolitica = signal(0);
+  // ── CRUD de funcionalidades (Paso 3) ────────────────────────────────────────
+  funcionalidadEdit = signal<IConfigFuncionalidad | null>(null);
+  nuevaFuncionalidad = signal(true);
+  guardandoFuncionalidad = signal(false);
+  formKeyFuncionalidad = signal(0);
 
-  tituloModalPolitica = computed(() =>
-    this.nuevaPolitica() ? 'Nueva política' : 'Editar política'
+  tituloModalFuncionalidad = computed(() =>
+    this.nuevaFuncionalidad() ? 'Nueva funcionalidad' : 'Editar funcionalidad'
   );
 
   // ── Reordenamiento (Paso 4) ───────────────────────────────────────────
   reordenandoModulo = signal(false);
-  reordenandoPolitica = signal(false);
+  reordenandoFuncionalidad = signal(false);
   dragModuloId = signal<string | null>(null);
-  dragPoliticaId = signal<string | null>(null);
+  dragFuncionalidadId = signal<string | null>(null);
   moduloDropId = signal<string | null>(null);
-  politicaDropId = signal<string | null>(null);
+  funcionalidadDropId = signal<string | null>(null);
 
   /**
    * El reordenamiento solo se permite sobre la lista completa: con un filtro
    * activo el destino visible no coincide con el orden real del backend.
    */
   reorderModulosBloqueado = computed(() => this.busquedaModulos().trim().length > 0);
-  reorderPoliticasBloqueado = computed(() => this.busquedaPoliticas().trim().length > 0);
+  reorderFuncionalidadesBloqueado = computed(() => this.busquedaFuncionalidades().trim().length > 0);
 
   @ViewChild('upsertModuloModal', { static: true })
   upsertModuloModal!: ElementRef<HTMLDivElement>;
@@ -98,11 +98,11 @@ export default class ModulosPoliticasPageComponent implements OnInit {
   @ViewChild('deleteModuloModal', { static: true })
   deleteModuloModal!: ElementRef<HTMLDivElement>;
 
-  @ViewChild('upsertPoliticaModal', { static: true })
-  upsertPoliticaModal!: ElementRef<HTMLDivElement>;
+  @ViewChild('upsertFuncionalidadModal', { static: true })
+  upsertFuncionalidadModal!: ElementRef<HTMLDivElement>;
 
-  @ViewChild('deletePoliticaModal', { static: true })
-  deletePoliticaModal!: ElementRef<HTMLDivElement>;
+  @ViewChild('deleteFuncionalidadModal', { static: true })
+  deleteFuncionalidadModal!: ElementRef<HTMLDivElement>;
 
   moduloSeleccionado = computed<IConfigModulo | null>(() => {
     const id = this.moduloSeleccionadoId();
@@ -122,17 +122,17 @@ export default class ModulosPoliticasPageComponent implements OnInit {
         || this.normalize(m.descripcion ?? '').includes(term));
   });
 
-  politicasDelModulo = computed<IConfigPolitica[]>(() => {
+  funcionalidadesDelModulo = computed<IConfigFuncionalidad[]>(() => {
     const moduloId = this.moduloSeleccionadoId();
     if (!moduloId) return [];
-    return this.politicas()
+    return this.funcionalidades()
       .filter((p) => p.moduloId === moduloId)
       .sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
   });
 
-  politicasFiltradas = computed<IConfigPolitica[]>(() => {
-    const term = this.normalize(this.busquedaPoliticas());
-    const lista = this.politicasDelModulo();
+  funcionalidadesFiltradas = computed<IConfigFuncionalidad[]>(() => {
+    const term = this.normalize(this.busquedaFuncionalidades());
+    const lista = this.funcionalidadesDelModulo();
     if (!term) return lista;
     return lista.filter((p) =>
       this.normalize(p.codigo).includes(term)
@@ -146,7 +146,7 @@ export default class ModulosPoliticasPageComponent implements OnInit {
   }
 
   async cargarTodo(): Promise<void> {
-    await Promise.all([this.cargarModulos(), this.cargarPoliticas()]);
+    await Promise.all([this.cargarModulos(), this.cargarFuncionalidades()]);
     this.asegurarSeleccionValida();
   }
 
@@ -161,13 +161,13 @@ export default class ModulosPoliticasPageComponent implements OnInit {
     }
   }
 
-  private async cargarPoliticas(): Promise<void> {
-    this.isLoadingPoliticas.set(true);
+  private async cargarFuncionalidades(): Promise<void> {
+    this.isLoadingFuncionalidades.set(true);
     try {
-      const resp = await this.politicaService.getPoliticas({ todos: true });
-      if (resp?.success) this.politicas.set(resp.data ?? []);
+      const resp = await this.funcionalidadService.getFuncionalidades({ todos: true });
+      if (resp?.success) this.funcionalidades.set(resp.data ?? []);
     } finally {
-      this.isLoadingPoliticas.set(false);
+      this.isLoadingFuncionalidades.set(false);
     }
   }
 
@@ -182,23 +182,23 @@ export default class ModulosPoliticasPageComponent implements OnInit {
   seleccionarModulo(moduloId: string): void {
     if (moduloId === this.moduloSeleccionadoId()) return;
     this.moduloSeleccionadoId.set(moduloId);
-    this.busquedaPoliticas.set('');
+    this.busquedaFuncionalidades.set('');
   }
 
   onBuscarModulos(term: string): void {
     this.busquedaModulos.set(term);
   }
 
-  onBuscarPoliticas(term: string): void {
-    this.busquedaPoliticas.set(term);
+  onBuscarFuncionalidades(term: string): void {
+    this.busquedaFuncionalidades.set(term);
   }
 
-  contarPoliticas(moduloId: string): number {
-    return this.politicas().filter((p) => p.moduloId === moduloId).length;
+  contarFuncionalidades(moduloId: string): number {
+    return this.funcionalidades().filter((p) => p.moduloId === moduloId).length;
   }
 
-  contarPoliticasActivas(moduloId: string): number {
-    return this.politicas().filter((p) => p.moduloId === moduloId && p.activo).length;
+  contarFuncionalidadesActivas(moduloId: string): number {
+    return this.funcionalidades().filter((p) => p.moduloId === moduloId && p.activo).length;
   }
 
   // ── Modales ───────────────────────────────────────────────────────────
@@ -271,11 +271,11 @@ export default class ModulosPoliticasPageComponent implements OnInit {
         await this.cargarTodo();
         const idGuardado = esNuevo ? resp.data?.id : id;
         if (idGuardado) this.moduloSeleccionadoId.set(idGuardado);
-        this.busquedaPoliticas.set('');
+        this.busquedaFuncionalidades.set('');
       }
     } catch (error: any) {
       this.autorizacionService.handleError428(error, {
-        endpoint: 'config/modulos',
+        endpoint: 'modulos',
         metodoHttp: esNuevo ? 'POST' : 'PATCH',
         body,
         params: !esNuevo && id ? { id } : undefined,
@@ -284,7 +284,7 @@ export default class ModulosPoliticasPageComponent implements OnInit {
           await this.cargarTodo();
           const creadoId = esNuevo ? (data as any)?.ejecucion?.id : id;
           if (creadoId) this.moduloSeleccionadoId.set(creadoId);
-          this.busquedaPoliticas.set('');
+          this.busquedaFuncionalidades.set('');
         },
       });
     } finally {
@@ -306,7 +306,7 @@ export default class ModulosPoliticasPageComponent implements OnInit {
     } catch (error: any) {
       this.revertirActivo(modulo.id, anterior);
       this.autorizacionService.handleError428(error, {
-        endpoint: 'config/modulos',
+        endpoint: 'modulos',
         metodoHttp: 'PATCH',
         body: { activo },
         params: { id: modulo.id },
@@ -334,7 +334,7 @@ export default class ModulosPoliticasPageComponent implements OnInit {
       }
     } catch (error: any) {
       this.autorizacionService.handleError428(error, {
-        endpoint: 'config/modulos',
+        endpoint: 'modulos',
         metodoHttp: 'DELETE',
         params: { id: modulo.id },
         closeModal: () => this.cerrarModalesModulo(),
@@ -411,7 +411,7 @@ export default class ModulosPoliticasPageComponent implements OnInit {
     } catch (error: any) {
       this.modulos.set(snapshot);
       this.autorizacionService.handleError428(error, {
-        endpoint: 'config/modulos/reorder',
+        endpoint: 'modulos/reorder',
         metodoHttp: 'PATCH',
         body: payload,
         onSuccess: () => this.cargarTodo(),
@@ -441,207 +441,207 @@ export default class ModulosPoliticasPageComponent implements OnInit {
     });
   }
 
-  // ── CRUD de políticas (Paso 3) ────────────────────────────────────────
+  // ── CRUD de funcionalidades (Paso 3) ────────────────────────────────────────
 
-  abrirModalCrearPolitica(): void {
+  abrirModalCrearFuncionalidad(): void {
     if (!this.modulos().length) return;
-    this.nuevaPolitica.set(true);
-    this.politicaEdit.set(null);
-    this.formKeyPolitica.update((key) => key + 1);
-    this.abrirOverlay(this.upsertPoliticaModal?.nativeElement);
+    this.nuevaFuncionalidad.set(true);
+    this.funcionalidadEdit.set(null);
+    this.formKeyFuncionalidad.update((key) => key + 1);
+    this.abrirOverlay(this.upsertFuncionalidadModal?.nativeElement);
   }
 
-  abrirModalEditarPolitica(politica: IConfigPolitica): void {
-    this.nuevaPolitica.set(false);
-    this.politicaEdit.set({ ...politica });
-    this.formKeyPolitica.update((key) => key + 1);
-    this.abrirOverlay(this.upsertPoliticaModal?.nativeElement);
+  abrirModalEditarFuncionalidad(funcionalidad: IConfigFuncionalidad): void {
+    this.nuevaFuncionalidad.set(false);
+    this.funcionalidadEdit.set({ ...funcionalidad });
+    this.formKeyFuncionalidad.update((key) => key + 1);
+    this.abrirOverlay(this.upsertFuncionalidadModal?.nativeElement);
   }
 
-  abrirModalEliminarPolitica(politica: IConfigPolitica): void {
-    this.politicaEdit.set({ ...politica });
-    this.abrirOverlay(this.deletePoliticaModal?.nativeElement);
+  abrirModalEliminarFuncionalidad(funcionalidad: IConfigFuncionalidad): void {
+    this.funcionalidadEdit.set({ ...funcionalidad });
+    this.abrirOverlay(this.deleteFuncionalidadModal?.nativeElement);
   }
 
-  cerrarModalesPolitica(): void {
-    this.cerrarOverlay(this.upsertPoliticaModal?.nativeElement);
-    this.cerrarOverlay(this.deletePoliticaModal?.nativeElement);
+  cerrarModalesFuncionalidad(): void {
+    this.cerrarOverlay(this.upsertFuncionalidadModal?.nativeElement);
+    this.cerrarOverlay(this.deleteFuncionalidadModal?.nativeElement);
   }
 
-  async guardarPolitica(payload: ConfigPoliticaPayload): Promise<void> {
-    const esNuevo = this.nuevaPolitica();
-    const original = this.politicaEdit();
+  async guardarFuncionalidad(payload: ConfigFuncionalidadPayload): Promise<void> {
+    const esNuevo = this.nuevaFuncionalidad();
+    const original = this.funcionalidadEdit();
     const id = original?.id;
     if (!esNuevo && !id) return;
 
     // El orden solo se envía al crear o al mover de módulo; en una edición
-    // normal se conserva para no desplazar la política por un dato obsoleto.
+    // normal se conserva para no desplazar la funcionalidad por un dato obsoleto.
     const cambioModulo = !esNuevo && !!original && payload.moduloId !== original.moduloId;
-    const payloadSinOrden: Partial<ConfigPoliticaPayload> = { ...payload };
+    const payloadSinOrden: Partial<ConfigFuncionalidadPayload> = { ...payload };
     if (!esNuevo && !cambioModulo) delete payloadSinOrden.orden;
 
-    this.guardandoPolitica.set(true);
+    this.guardandoFuncionalidad.set(true);
     try {
       const resp = esNuevo
-        ? await this.politicaService.createPolitica(payload)
-        : await this.politicaService.updatePolitica(id!, payloadSinOrden);
+        ? await this.funcionalidadService.createFuncionalidad(payload)
+        : await this.funcionalidadService.updateFuncionalidad(id!, payloadSinOrden);
 
       if (resp?.success) {
-        this.cerrarModalesPolitica();
+        this.cerrarModalesFuncionalidad();
         await this.cargarTodo();
-        this.busquedaPoliticas.set('');
+        this.busquedaFuncionalidades.set('');
         this.seleccionarModuloSiExiste(payload.moduloId);
       }
     } catch (error: any) {
       this.autorizacionService.handleError428(error, {
-        endpoint: 'config/politicas',
+        endpoint: 'config/funcionalidades',
         metodoHttp: esNuevo ? 'POST' : 'PATCH',
         body: payloadSinOrden,
         params: !esNuevo && id ? { id } : undefined,
-        closeModal: () => this.cerrarModalesPolitica(),
+        closeModal: () => this.cerrarModalesFuncionalidad(),
         onSuccess: async () => {
           await this.cargarTodo();
-          this.busquedaPoliticas.set('');
+          this.busquedaFuncionalidades.set('');
           this.seleccionarModuloSiExiste(payload.moduloId);
         },
       });
     } finally {
-      this.guardandoPolitica.set(false);
+      this.guardandoFuncionalidad.set(false);
     }
   }
 
-  async cambiarActivoPolitica(politica: IConfigPolitica, activo: boolean): Promise<void> {
-    if (politica.activo === activo) return;
+  async cambiarActivoFuncionalidad(funcionalidad: IConfigFuncionalidad, activo: boolean): Promise<void> {
+    if (funcionalidad.activo === activo) return;
 
-    const anterior = politica.activo;
-    this.politicas.update((lista) =>
-      lista.map((p) => (p.id === politica.id ? { ...p, activo } : p))
+    const anterior = funcionalidad.activo;
+    this.funcionalidades.update((lista) =>
+      lista.map((p) => (p.id === funcionalidad.id ? { ...p, activo } : p))
     );
 
     try {
-      const resp = await this.politicaService.updatePolitica(politica.id, { activo });
-      if (!resp?.success) this.revertirActivoPolitica(politica.id, anterior);
+      const resp = await this.funcionalidadService.updateFuncionalidad(funcionalidad.id, { activo });
+      if (!resp?.success) this.revertirActivoFuncionalidad(funcionalidad.id, anterior);
     } catch (error: any) {
-      this.revertirActivoPolitica(politica.id, anterior);
+      this.revertirActivoFuncionalidad(funcionalidad.id, anterior);
       this.autorizacionService.handleError428(error, {
-        endpoint: 'config/politicas',
+        endpoint: 'config/funcionalidades',
         metodoHttp: 'PATCH',
         body: { activo },
-        params: { id: politica.id },
+        params: { id: funcionalidad.id },
         onSuccess: () => this.cargarTodo(),
       });
     }
   }
 
-  private revertirActivoPolitica(politicaId: string, activoAnterior: boolean): void {
-    this.politicas.update((lista) =>
-      lista.map((p) => (p.id === politicaId ? { ...p, activo: activoAnterior } : p))
+  private revertirActivoFuncionalidad(funcionalidadId: string, activoAnterior: boolean): void {
+    this.funcionalidades.update((lista) =>
+      lista.map((p) => (p.id === funcionalidadId ? { ...p, activo: activoAnterior } : p))
     );
   }
 
-  async eliminarPolitica(): Promise<void> {
-    const politica = this.politicaEdit();
-    if (!politica) return;
+  async eliminarFuncionalidad(): Promise<void> {
+    const funcionalidad = this.funcionalidadEdit();
+    if (!funcionalidad) return;
 
-    this.guardandoPolitica.set(true);
+    this.guardandoFuncionalidad.set(true);
     try {
-      const resp = await this.politicaService.deletePolitica(politica.id);
+      const resp = await this.funcionalidadService.deleteFuncionalidad(funcionalidad.id);
       if (resp?.success) {
-        this.cerrarModalesPolitica();
+        this.cerrarModalesFuncionalidad();
         await this.cargarTodo();
       }
     } catch (error: any) {
       this.autorizacionService.handleError428(error, {
-        endpoint: 'config/politicas',
+        endpoint: 'config/funcionalidades',
         metodoHttp: 'DELETE',
-        params: { id: politica.id },
-        closeModal: () => this.cerrarModalesPolitica(),
+        params: { id: funcionalidad.id },
+        closeModal: () => this.cerrarModalesFuncionalidad(),
         onSuccess: () => this.cargarTodo(),
       });
     } finally {
-      this.guardandoPolitica.set(false);
+      this.guardandoFuncionalidad.set(false);
     }
   }
 
-  // ── Reordenamiento de políticas (Paso 4) ──────────────────────────────
+  // ── Reordenamiento de funcionalidades (Paso 4) ──────────────────────────────
 
-  onPoliticaDragStart(event: DragEvent, politica: IConfigPolitica): void {
-    if (this.reordenandoPolitica() || this.reorderPoliticasBloqueado()) {
+  onFuncionalidadDragStart(event: DragEvent, funcionalidad: IConfigFuncionalidad): void {
+    if (this.reordenandoFuncionalidad() || this.reorderFuncionalidadesBloqueado()) {
       event.preventDefault();
       return;
     }
 
-    this.dragPoliticaId.set(politica.id);
-    this.politicaDropId.set(null);
-    event.dataTransfer?.setData('text/plain', politica.id);
+    this.dragFuncionalidadId.set(funcionalidad.id);
+    this.funcionalidadDropId.set(null);
+    event.dataTransfer?.setData('text/plain', funcionalidad.id);
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }
 
-  onPoliticaDragOver(event: DragEvent, politica: IConfigPolitica): void {
-    if (!this.dragPoliticaId() || this.dragPoliticaId() === politica.id) return;
+  onFuncionalidadDragOver(event: DragEvent, funcionalidad: IConfigFuncionalidad): void {
+    if (!this.dragFuncionalidadId() || this.dragFuncionalidadId() === funcionalidad.id) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    this.politicaDropId.set(politica.id);
+    this.funcionalidadDropId.set(funcionalidad.id);
   }
 
-  onPoliticaDragLeave(event: DragEvent, politicaId: string): void {
-    if (this.politicaDropId() !== politicaId) return;
+  onFuncionalidadDragLeave(event: DragEvent, funcionalidadId: string): void {
+    if (this.funcionalidadDropId() !== funcionalidadId) return;
     const current = event.currentTarget as HTMLElement | null;
     const related = event.relatedTarget as Node | null;
     // Ignora la salida hacia una celda de la propia fila (evita parpadeo).
     if (current && related && current.contains(related)) return;
-    this.politicaDropId.set(null);
+    this.funcionalidadDropId.set(null);
   }
 
-  onPoliticaDragEnd(): void {
-    this.dragPoliticaId.set(null);
-    this.politicaDropId.set(null);
+  onFuncionalidadDragEnd(): void {
+    this.dragFuncionalidadId.set(null);
+    this.funcionalidadDropId.set(null);
   }
 
-  async onPoliticaDrop(event: DragEvent, destino: IConfigPolitica): Promise<void> {
+  async onFuncionalidadDrop(event: DragEvent, destino: IConfigFuncionalidad): Promise<void> {
     event.preventDefault();
     event.stopPropagation();
 
-    const draggedId = this.dragPoliticaId();
-    this.onPoliticaDragEnd();
+    const draggedId = this.dragFuncionalidadId();
+    this.onFuncionalidadDragEnd();
     if (!draggedId || draggedId === destino.id) return;
-    if (this.reordenandoPolitica() || this.reorderPoliticasBloqueado()) return;
+    if (this.reordenandoFuncionalidad() || this.reorderFuncionalidadesBloqueado()) return;
 
-    const origen = this.politicas().find((p) => p.id === draggedId);
+    const origen = this.funcionalidades().find((p) => p.id === draggedId);
     if (!origen || origen.moduloId !== destino.moduloId || origen.orden === destino.orden) return;
 
-    await this.reordenarPolitica(draggedId, destino.orden);
+    await this.reordenarFuncionalidad(draggedId, destino.orden);
   }
 
-  private async reordenarPolitica(id: string, nuevoOrden: number): Promise<void> {
-    const snapshot = this.politicas();
+  private async reordenarFuncionalidad(id: string, nuevoOrden: number): Promise<void> {
+    const snapshot = this.funcionalidades();
     const payload = { id, nuevoOrden };
 
-    this.aplicarReordenPoliticaLocal(id, nuevoOrden);
-    this.reordenandoPolitica.set(true);
+    this.aplicarReordenFuncionalidadLocal(id, nuevoOrden);
+    this.reordenandoFuncionalidad.set(true);
     try {
-      const resp = await this.politicaService.reorderPolitica(payload);
+      const resp = await this.funcionalidadService.reorderFuncionalidad(payload);
       if (resp?.success) {
         await this.cargarTodo();
       } else {
-        this.politicas.set(snapshot);
+        this.funcionalidades.set(snapshot);
       }
     } catch (error: any) {
-      this.politicas.set(snapshot);
+      this.funcionalidades.set(snapshot);
       this.autorizacionService.handleError428(error, {
-        endpoint: 'config/politicas/reorder',
+        endpoint: 'config/funcionalidades/reorder',
         metodoHttp: 'PATCH',
         body: payload,
         onSuccess: () => this.cargarTodo(),
       });
     } finally {
-      this.reordenandoPolitica.set(false);
+      this.reordenandoFuncionalidad.set(false);
     }
   }
 
-  /** Mueve la política al orden destino dentro de su módulo. */
-  private aplicarReordenPoliticaLocal(id: string, nuevoOrden: number): void {
-    this.politicas.update((lista) => {
+  /** Mueve la funcionalidad al orden destino dentro de su módulo. */
+  private aplicarReordenFuncionalidadLocal(id: string, nuevoOrden: number): void {
+    this.funcionalidades.update((lista) => {
       const dragged = lista.find((p) => p.id === id);
       if (!dragged || dragged.orden === nuevoOrden) return lista;
 

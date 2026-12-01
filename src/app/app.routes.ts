@@ -55,8 +55,12 @@ export const routes: Routes = [
                         loadComponent: () => import('./auth/pages/config-general-page/config-general-page'),
                     },
                     {
-                        path: 'modulos-politicas',
-                        loadComponent: () => import('./config/pages/modulos-politicas-page/modulos-politicas-page'),
+                        path: 'modulos-funcionalidades',
+                        loadComponent: () => import('./config/pages/modulos-funcionalidades-page/modulos-funcionalidades-page'),
+                    },
+                    {
+                        path: 'catalogos',
+                        loadComponent: () => import('./config/pages/catalogos-page/catalogos-page'),
                     },
                     {
                         path: 'roles',

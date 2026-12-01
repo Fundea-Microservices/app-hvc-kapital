@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, in
 import { RouterLink } from '@angular/router';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
+import { InfoTooltipComponent } from '../../../shared/components/info-tooltip/info-tooltip';
 import { IConfig, IRol, TipoConfiguracion, ROL_DEFAULT_CONFIG_KEY } from '../../../../interfaces/auth';
-import { IConfigModulo, IConfigPolitica } from '../../../../interfaces/config';
+import { IConfigModulo, IConfigFuncionalidad } from '../../../../interfaces/config';
 import { IPagination } from '../../../../interfaces/shared';
 import { ConfigService } from '../../../../services/auth/config.service';
 import { ConfigModuloService } from '../../../../services/auth/config-modulo.service';
-import { ConfigPoliticaService } from '../../../../services/auth/config-politica.service';
+import { ConfigFuncionalidadService } from '../../../../services/auth/config-funcionalidad.service';
 import { RolService } from '../../../../services/auth/rol.service';
 import { AutorizacionService } from '../../../../services/auth/autorizacion.service';
 import { UpsertConfigComponent } from '../../components/upsert-config/upsert-config';
@@ -26,7 +27,7 @@ const emptyConfig: IConfig = {
 @Component({
   selector: 'app-configuraciones-page',
   standalone: true,
-  imports: [RouterLink, PaginationComponent, UpsertConfigComponent, CustomIconComponent, ModalAutorizacionComponent],
+  imports: [RouterLink, PaginationComponent, UpsertConfigComponent, CustomIconComponent, InfoTooltipComponent, ModalAutorizacionComponent],
   templateUrl: './configuraciones-page.html',
   styleUrl: './configuraciones-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,19 +36,19 @@ export default class ConfiguracionesPageComponent {
   configService = inject(ConfigService);
   rolService = inject(RolService);
   private readonly moduloService = inject(ConfigModuloService);
-  private readonly politicaService = inject(ConfigPoliticaService);
+  private readonly funcionalidadService = inject(ConfigFuncionalidadService);
   autorizacionService = inject(AutorizacionService);
 
   configs = signal<IConfig[]>([]);
   roles = signal<IRol[]>([]);
   modulos = signal<IConfigModulo[]>([]);
-  politicas = signal<IConfigPolitica[]>([]);
+  funcionalidades = signal<IConfigFuncionalidad[]>([]);
 
   isLoading = signal(false);
   buscador = signal('');
-  /** Filtros en cascada Módulo → Política (locales sobre el listado completo). */
+  /** Filtros en cascada Módulo → Funcionalidad (locales sobre el listado completo). */
   filtroModuloId = signal('');
-  filtroPoliticaId = signal('');
+  filtroFuncionalidadId = signal('');
   pagination = signal<IPagination>({ page: 1, pageSize: 10, totalItems: 0 });
 
   nuevoConfig = signal(true);
@@ -56,12 +57,12 @@ export default class ConfiguracionesPageComponent {
   formKey = signal(Date.now());
   modal = signal({ titulo: 'Crear Configuración', visible: false });
 
-  /** Políticas disponibles en el filtro según el módulo seleccionado. */
-  politicasFiltro = computed<IConfigPolitica[]>(() => {
+  /** Funcionalidades disponibles en el filtro según el módulo seleccionado. */
+  funcionalidadesFiltro = computed<IConfigFuncionalidad[]>(() => {
     const moduloId = this.filtroModuloId();
     const lista = moduloId
-      ? this.politicas().filter((p) => p.moduloId === moduloId)
-      : this.politicas();
+      ? this.funcionalidades().filter((p) => p.moduloId === moduloId)
+      : this.funcionalidades();
     return [...lista].sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre));
   });
 
@@ -77,14 +78,14 @@ export default class ConfiguracionesPageComponent {
     if (resp?.success) this.roles.set(resp.data || []);
   }
 
-  /** Módulos y políticas se cargan completos para filtros, columnas y selects. */
+  /** Módulos y funcionalidades se cargan completos para filtros, columnas y selects. */
   private async fetchCatalogos() {
-    const [mods, pols] = await Promise.all([
+    const [mods, funcs] = await Promise.all([
       this.moduloService.getModulos({ todos: true }),
-      this.politicaService.getPoliticas({ todos: true }),
+      this.funcionalidadService.getFuncionalidades({ todos: true }),
     ]);
     if (mods?.success) this.modulos.set(mods.data || []);
-    if (pols?.success) this.politicas.set(pols.data || []);
+    if (funcs?.success) this.funcionalidades.set(funcs.data || []);
   }
 
   /**
@@ -109,15 +110,15 @@ export default class ConfiguracionesPageComponent {
     }
   }
 
-  // ── Resolución de módulo / política del parámetro ─────────────────────
+  // ── Resolución de módulo / funcionalidad del parámetro ─────────────────────
 
-  politicaDeConfig(cfg: IConfig): string {
-    return cfg.politicaId || cfg.politica?.id || '';
+  funcionalidadDeConfig(cfg: IConfig): string {
+    return cfg.funcionalidadId || cfg.funcionalidad?.id || '';
   }
 
   moduloDeConfig(cfg: IConfig): string {
-    if (cfg.politica?.moduloId) return cfg.politica.moduloId;
-    return this.moduloIdDePolitica(this.politicaDeConfig(cfg));
+    if (cfg.funcionalidad?.moduloId) return cfg.funcionalidad.moduloId;
+    return this.moduloIdDeFuncionalidad(this.funcionalidadDeConfig(cfg));
   }
 
   nombreModulo(moduloId: string): string {
@@ -125,14 +126,26 @@ export default class ConfiguracionesPageComponent {
     return this.modulos().find((m) => m.id === moduloId)?.nombre || '—';
   }
 
-  nombrePolitica(politicaId: string): string {
-    if (!politicaId) return '—';
-    return this.politicas().find((p) => p.id === politicaId)?.nombre || '—';
+  nombreFuncionalidad(funcionalidadId: string): string {
+    if (!funcionalidadId) return '—';
+    return this.funcionalidades().find((p) => p.id === funcionalidadId)?.nombre || '—';
   }
 
-  private moduloIdDePolitica(politicaId: string): string {
-    if (!politicaId) return '';
-    return this.politicas().find((p) => p.id === politicaId)?.moduloId || '';
+  /** Descripción del módulo; '' cuando no hay selección o no está definida. */
+  descripcionModulo(moduloId: string): string {
+    if (!moduloId) return '';
+    return (this.modulos().find((m) => m.id === moduloId)?.descripcion || '').trim();
+  }
+
+  /** Descripción de la funcionalidad; '' cuando no hay selección. */
+  descripcionFuncionalidad(funcionalidadId: string): string {
+    if (!funcionalidadId) return '';
+    return (this.funcionalidades().find((p) => p.id === funcionalidadId)?.descripcion || '').trim();
+  }
+
+  private moduloIdDeFuncionalidad(funcionalidadId: string): string {
+    if (!funcionalidadId) return '';
+    return this.funcionalidades().find((p) => p.id === funcionalidadId)?.moduloId || '';
   }
 
   private normalize(t: string): string { return (t || '').toLowerCase(); }
@@ -140,21 +153,21 @@ export default class ConfiguracionesPageComponent {
   private filter(list: IConfig[], term: string): IConfig[] {
     const q = this.normalize(term);
     const moduloId = this.filtroModuloId();
-    const politicaId = this.filtroPoliticaId();
+    const funcionalidadId = this.filtroFuncionalidadId();
 
     return (list || []).filter(c => {
-      const polId = this.politicaDeConfig(c);
+      const funcId = this.funcionalidadDeConfig(c);
       const modId = this.moduloDeConfig(c);
 
       if (moduloId && modId !== moduloId) return false;
-      if (politicaId && polId !== politicaId) return false;
+      if (funcionalidadId && funcId !== funcionalidadId) return false;
       if (!q) return true;
 
       return this.normalize(c.llave).includes(q) ||
         this.normalize(c.descripcion || '').includes(q) ||
         this.normalize(c.tipo || '').includes(q) ||
         this.normalize(this.nombreModulo(modId)).includes(q) ||
-        this.normalize(this.nombrePolitica(polId)).includes(q);
+        this.normalize(this.nombreFuncionalidad(funcId)).includes(q);
     });
   }
 
@@ -189,28 +202,28 @@ export default class ConfiguracionesPageComponent {
     this.updatePaginationTotals();
   }
 
-  /** Al cambiar de módulo se descarta la política si no pertenece al destino. */
+  /** Al cambiar de módulo se descarta la funcionalidad si no pertenece al destino. */
   onFiltroModulo(moduloId: string) {
     this.filtroModuloId.set(moduloId);
-    const politicaActual = this.filtroPoliticaId();
-    if (politicaActual && !this.politicasFiltro().some((p) => p.id === politicaActual)) {
-      this.filtroPoliticaId.set('');
+    const funcionalidadActual = this.filtroFuncionalidadId();
+    if (funcionalidadActual && !this.funcionalidadesFiltro().some((p) => p.id === funcionalidadActual)) {
+      this.filtroFuncionalidadId.set('');
     }
     this.pagination.update(p => ({ ...p, page: 1 }));
     this.updatePaginationTotals();
   }
 
-  onFiltroPolitica(politicaId: string) {
-    this.filtroPoliticaId.set(politicaId);
+  onFiltroFuncionalidad(funcionalidadId: string) {
+    this.filtroFuncionalidadId.set(funcionalidadId);
     this.pagination.update(p => ({ ...p, page: 1 }));
     this.updatePaginationTotals();
   }
 
-  /** Restablece módulo, política y búsqueda. */
+  /** Restablece módulo, funcionalidad y búsqueda. */
   limpiarFiltros() {
     this.buscador.set('');
     this.filtroModuloId.set('');
-    this.filtroPoliticaId.set('');
+    this.filtroFuncionalidadId.set('');
     this.pagination.update(p => ({ ...p, page: 1 }));
     this.updatePaginationTotals();
   }
@@ -299,8 +312,8 @@ export default class ConfiguracionesPageComponent {
 
   async updateConfig(cfg: IConfig) {
     const actual = this.configs().find(c => c.id === cfg.id);
-    const politicaAnterior = actual ? this.politicaDeConfig(actual) : this.politicaDeConfig(this.configEdit());
-    const politicaNueva = this.politicaDeConfig(cfg);
+    const funcionalidadAnterior = actual ? this.funcionalidadDeConfig(actual) : this.funcionalidadDeConfig(this.configEdit());
+    const funcionalidadNueva = this.funcionalidadDeConfig(cfg);
 
     const payload: Record<string, any> = {
       llave: cfg.llave,
@@ -309,9 +322,9 @@ export default class ConfiguracionesPageComponent {
       descripcion: cfg.descripcion,
       activo: cfg.activo,
     };
-    // Solo se envía la política cuando cambia: el backend rechaza asignar una inactiva.
-    if (politicaNueva && politicaNueva !== politicaAnterior) {
-      payload['politicaId'] = politicaNueva;
+    // Solo se envía la funcionalidad cuando cambia: el backend rechaza asignar una inactiva.
+    if (funcionalidadNueva && funcionalidadNueva !== funcionalidadAnterior) {
+      payload['funcionalidadId'] = funcionalidadNueva;
     }
 
     const datos428 = (error: any) => error.error?.requiresAuth
@@ -323,9 +336,9 @@ export default class ConfiguracionesPageComponent {
       if (resp?.success) {
         const actualizada: IConfig = {
           ...resp.data,
-          politicaId: resp.data.politicaId || payload['politicaId'] || politicaAnterior || undefined,
+          funcionalidadId: resp.data.funcionalidadId || payload['funcionalidadId'] || funcionalidadAnterior || undefined,
         };
-        if (payload['politicaId']) actualizada.politica = null;
+        if (payload['funcionalidadId']) actualizada.funcionalidad = null;
 
         this.configs.update(configs =>
           configs.map(c => c.id === actualizada.id ? actualizada : c)
@@ -383,7 +396,7 @@ export default class ConfiguracionesPageComponent {
       valor: cfg.valor,
       descripcion: cfg.descripcion,
       activo: cfg.activo,
-      politicaId: this.politicaDeConfig(cfg),
+      funcionalidadId: this.funcionalidadDeConfig(cfg),
     };
   }
 }

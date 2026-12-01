@@ -1,4 +1,4 @@
-import type { IConfigPolitica } from '../config';
+import type { IConfigFuncionalidad } from '../config';
 
 export interface IPuesto {
     id?: string;        // UUID del puesto
@@ -294,10 +294,10 @@ export interface IConfig {
   tipo: TipoConfiguracion;      // Tipo de dato (string, number, boolean, array, object)
   descripcion?: string | null;  // Descripción opcional sobre el uso de la configuración
   activo: boolean;              // Indica si la configuración está activa
-  /** Política a la que pertenece. Obligatoria al crear (backend). */
-  politicaId?: string;
+  /** Funcionalidad a la que pertenece. Obligatoria al crear (backend). */
+  funcionalidadId?: string;
   /** Relación incluida por el backend en listados y detalle. */
-  politica?: IConfigPolitica | null;
+  funcionalidad?: IConfigFuncionalidad | null;
 
   // Metadatos de auditoría
   created_at: Date;             // Fecha de creación

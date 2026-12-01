@@ -11,7 +11,7 @@
       }
     </select>
     <p class="mt-1 text-[0.7rem] text-primary-light">
-      Al cambiar de módulo, la política se ubica al final del módulo destino.
+      Al cambiar de módulo, la funcionalidad se ubica al final del módulo destino.
     </p>
     @if (form().get('moduloId')?.touched && form().get('moduloId')?.invalid) {
       <p class="mt-1 text-xs text-danger">El módulo es obligatorio.</p>
@@ -23,7 +23,7 @@
       <label class="block text-sm font-medium mb-1 text-primary-dark">Código</label>
       <input type="text" formControlName="codigo" maxlength="50"
         (input)="onCodigoInput($event)"
-        placeholder="POL_TASAS_COMISIONES"
+        placeholder="FUNC_TASAS_COMISIONES"
         class="w-full px-3 py-2 border rounded-md focus:ring-2 border-primary-light ring-primary font-mono text-sm" />
       <p class="mt-1 text-[0.7rem] text-primary-light">
         Mayúsculas, números y guion bajo. No se puede repetir.
@@ -50,7 +50,7 @@
         {{ form().get('orden')?.value }}
       </div>
       <p class="mt-1 text-[0.7rem] text-primary-light">
-        {{ nuevo() ? 'Se asigna al final del módulo.' : 'Se cambia arrastrando la política.' }}
+        {{ nuevo() ? 'Se asigna al final del módulo.' : 'Se cambia arrastrando la funcionalidad.' }}
       </p>
     </div>
   </div>

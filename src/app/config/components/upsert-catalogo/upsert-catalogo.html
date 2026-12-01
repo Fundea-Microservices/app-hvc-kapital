@@ -1,0 +1,119 @@
+<form [formGroup]="form()" (ngSubmit)="onSubmit()" class="space-y-4">
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div>
+      <div class="flex items-center gap-1.5 mb-1">
+        <label for="cat-modulo" class="block text-sm font-medium text-primary-dark">Módulo</label>
+        <app-info-tooltip [texto]="descripcionModulo()" [titulo]="moduloSeleccionado()?.nombre || ''" />
+      </div>
+      <select id="cat-modulo" formControlName="moduloId"
+        (change)="onModuloChange($any($event.target).value)"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white">
+        <option value="" disabled>Seleccione un módulo</option>
+        @for (m of modulos(); track m.id) {
+          <option [value]="m.id">{{ m.nombre }} ({{ m.codigo }})</option>
+        }
+      </select>
+      @if (form().get('moduloId')?.touched && form().get('moduloId')?.invalid) {
+        <p class="mt-1 text-xs text-danger">El módulo es obligatorio.</p>
+      }
+    </div>
+
+    <div>
+      <div class="flex items-center gap-1.5 mb-1">
+        <label for="cat-funcionalidad" class="block text-sm font-medium text-primary-dark">Funcionalidad</label>
+        <app-info-tooltip [texto]="descripcionFuncionalidad()" [titulo]="funcionalidadSeleccionada()?.nombre || ''" />
+      </div>
+      <select id="cat-funcionalidad" formControlName="funcionalidadId"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
+        <option value="" disabled>Seleccione funcionalidad</option>
+        @for (f of funcionalidadesDelModulo(form().get('moduloId')?.value || ''); track f.id) {
+          <option [value]="f.id">{{ f.nombre }} ({{ f.codigo }})</option>
+        }
+      </select>
+      @if (form().get('funcionalidadId')?.touched && form().get('funcionalidadId')?.invalid) {
+        <p class="mt-1 text-xs text-danger">La funcionalidad es obligatoria.</p>
+      }
+    </div>
+  </div>
+
+  <div>
+    <label for="cat-padre" class="block text-sm font-medium mb-1 text-primary-dark">
+      Catálogo padre (opcional)
+    </label>
+    <select id="cat-padre" formControlName="catalogoPadreId"
+      class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
+      <option value="">— Ninguno (catálogo raíz) —</option>
+      @for (padre of catalogosPadre(); track padre.id) {
+        <option [value]="padre.id">{{ padre.nombre }} ({{ padre.codigo }})</option>
+      }
+    </select>
+    @if (padreBloqueado) {
+      <p class="mt-1 text-[0.7rem] text-primary-light">
+        No se puede cambiar el catálogo padre: el catálogo tiene {{ opcionesRegistradas() }} opción(es) registrada(s).
+      </p>
+    } @else {
+      <p class="mt-1 text-[0.7rem] text-primary-light">
+        Un catálogo hijo exige que cada opción apunte a una opción del catálogo padre.
+      </p>
+    }
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="sm:col-span-2">
+      <label for="cat-nombre" class="block text-sm font-medium mb-1 text-primary-dark">Nombre del catálogo</label>
+      <input id="cat-nombre" type="text" formControlName="nombre" maxlength="100"
+        placeholder="Ej. Tipos de Producto"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary" />
+      @if (form().get('nombre')?.touched && form().get('nombre')?.invalid) {
+        <div class="mt-1 text-xs text-danger">
+          @if (form().get('nombre')?.errors?.['required']) { <p>El nombre es obligatorio.</p> }
+          @if (form().get('nombre')?.errors?.['maxlength']) { <p>Máximo 100 caracteres.</p> }
+        </div>
+      }
+    </div>
+
+    <div>
+      <label for="cat-codigo" class="block text-sm font-medium mb-1 text-primary-dark">Código</label>
+      <input id="cat-codigo" type="text" formControlName="codigo" maxlength="30"
+        (input)="onCodigoInput($event)" placeholder="TIPO_PRODUCTO"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary font-mono" />
+      @if (form().get('codigo')?.touched && form().get('codigo')?.invalid) {
+        <div class="mt-1 text-xs text-danger">
+          @if (form().get('codigo')?.errors?.['required']) { <p>El código es obligatorio.</p> }
+          @if (form().get('codigo')?.errors?.['maxlength']) { <p>Máximo 30 caracteres.</p> }
+          @if (form().get('codigo')?.errors?.['pattern']) { <p>Solo mayúsculas, números, punto, guion y guion bajo.</p> }
+        </div>
+      }
+    </div>
+  </div>
+
+  <div>
+    <label for="cat-descripcion" class="block text-sm font-medium mb-1 text-primary-dark">Descripción</label>
+    <textarea id="cat-descripcion" formControlName="descripcion" rows="2" maxlength="255"
+      placeholder="Detalle funcional del catálogo"
+      class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary"></textarea>
+    @if (form().get('descripcion')?.touched && form().get('descripcion')?.invalid) {
+      <p class="mt-1 text-xs text-danger">Máximo 255 caracteres.</p>
+    }
+  </div>
+
+  <label class="relative inline-flex items-center cursor-pointer gap-3">
+    <input type="checkbox" formControlName="activo" class="sr-only peer" />
+    <span class="w-11 h-6 rounded-full transition-colors bg-gray-light peer-checked:bg-accent-gold
+      peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+    <span class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-md
+      transition-transform peer-checked:translate-x-5"></span>
+    <span class="text-sm font-medium text-primary-dark">Activo</span>
+  </label>
+
+  <div class="flex items-center justify-end gap-2 pt-1">
+    <button type="button" (click)="onCancel()" [disabled]="isLoading()"
+      class="px-4 py-2 text-sm rounded border border-primary-light bg-white disabled:opacity-50">
+      Cancelar
+    </button>
+    <button type="submit" [disabled]="isLoading()"
+      class="btn-hvc-primary px-4 py-2 text-sm rounded disabled:opacity-50 disabled:cursor-not-allowed">
+      {{ btnText }}
+    </button>
+  </div>
+</form>
