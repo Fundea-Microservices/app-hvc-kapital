@@ -1,0 +1,53 @@
+:host {
+  display: block;
+}
+
+.org-nodo {
+  transition: box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+}
+
+.org-nodo:hover {
+  transform: translateY(-2px);
+  z-index: 2;
+}
+
+.org-nodo:focus-visible {
+  outline: 2px solid var(--color-accent-orange);
+  outline-offset: 2px;
+  z-index: 3;
+}
+
+.org-nodo:active {
+  transform: translateY(0);
+}
+
+/* Vista previa flotante de la tarjeta. */
+.org-preview {
+  animation: org-preview-in 0.12s ease-out;
+}
+
+@keyframes org-preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* El nombre ocupa toda la tarjeta, centrado horizontal y verticalmente. */
+.org-nombre {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 0.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
