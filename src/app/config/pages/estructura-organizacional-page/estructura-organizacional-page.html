@@ -1,0 +1,552 @@
+<nav class="mb-4" aria-label="breadcrumb">
+  <ol class="flex flex-wrap text-sm text-primary-dark">
+    <li class="flex items-center">
+      <a routerLink="/dashboard" class="text-primary hover:underline">Inicio</a>
+      <span class="mx-2">></span>
+    </li>
+    <li class="flex items-center">
+      <a routerLink="/dashboard/config" class="text-primary hover:underline">Configuración</a>
+      <span class="mx-2">></span>
+    </li>
+    <li class="flex items-center text-primary-light">Estructura organizacional</li>
+  </ol>
+</nav>
+
+<div class="shadow rounded-lg border border-primary-light">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-primary-light">
+    <div>
+      <h2 class="text-lg font-semibold text-primary-dark">Estructura y puestos organizacionales</h2>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" (click)="cambiarVista(vista() === 'organigrama' ? 'catalogo' : 'organigrama')"
+        class="inline-flex items-center gap-2 px-4 py-2 text-sm rounded border border-primary-light bg-white text-primary-dark hover:bg-hover">
+        <app-custom-icon [name]="vista() === 'organigrama' ? 'list' : 'network'" [size]="16"></app-custom-icon>
+        {{ vista() === 'organigrama' ? 'Ver catálogo' : 'Ver organigrama' }}
+      </button>
+      @if (esAdmin()) {
+        <button type="button" (click)="abrirCrear()"
+          class="btn-hvc-primary inline-flex items-center gap-2 px-4 py-2 text-sm rounded">
+          <app-custom-icon name="plus" color="#ffffff" [size]="16"></app-custom-icon>
+          Nuevo puesto
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (vista() === 'organigrama') {
+    <div class="flex flex-col gap-3 px-4 py-3 bg-hover/40 border-b border-primary-light lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="relative w-full sm:w-72 lg:w-80">
+        <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-primary-light"
+          viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="text" placeholder="Resaltar puesto en el organigrama..."
+          [value]="busquedaOrganigrama()"
+          (input)="onBuscarOrganigrama($any($event.target).value)"
+          aria-label="Buscar puesto en el organigrama"
+          class="w-full pl-9 pr-8 py-2 text-sm rounded border border-primary-light bg-white" />
+        @if (busquedaOrganigrama()) {
+          <button type="button" (click)="limpiarBusquedaOrganigrama()"
+            title="Limpiar búsqueda" aria-label="Limpiar búsqueda del organigrama"
+            class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-primary-light hover:text-primary-dark">
+            ✕
+          </button>
+        }
+      </div>
+
+      <label for="org-incluir-inactivos"
+        class="inline-flex items-center gap-2 text-xs font-medium text-primary-dark cursor-pointer select-none"
+        title="Mostrar también los puestos inactivos">
+        Activos
+        <span class="relative inline-block w-9 h-5 shrink-0">
+          <input type="checkbox" id="org-incluir-inactivos"
+            [checked]="incluirInactivos()"
+            (change)="cambiarIncluirInactivos($any($event.target).checked)"
+            class="peer sr-only" />
+          <span class="absolute inset-0 rounded-full transition-colors bg-gray-light
+            peer-checked:bg-accent-gold peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+          <span class="absolute top-0.5 left-0.5 size-4 bg-white rounded-full shadow
+            transition-transform peer-checked:translate-x-4"></span>
+        </span>
+      </label>
+      </div>
+
+      <div class="flex items-center gap-1.5 self-start lg:self-auto">
+        <span class="text-xs text-primary-light mr-1">Zoom</span>
+        <button type="button" (click)="organigramaCanvas.alejar()" title="Alejar"
+          aria-label="Alejar organigrama"
+          class="size-8 inline-flex items-center justify-center rounded border border-primary-light bg-white text-primary-dark hover:bg-hover text-sm font-semibold">
+          −
+        </button>
+        <button type="button" (click)="organigramaCanvas.restablecerZoom()" title="Restablecer al 100%"
+          class="h-8 min-w-14 px-2 rounded border border-primary-light bg-white text-primary-dark hover:bg-hover text-xs font-medium">
+          {{ organigramaCanvas.porcentajeZoom() }}%
+        </button>
+        <button type="button" (click)="organigramaCanvas.acercar()" title="Acercar"
+          aria-label="Acercar organigrama"
+          class="size-8 inline-flex items-center justify-center rounded border border-primary-light bg-white text-primary-dark hover:bg-hover text-sm font-semibold">
+          +
+        </button>
+        <button type="button" (click)="organigramaCanvas.ajustar()"
+          title="Ajustar el organigrama al espacio disponible"
+          class="h-8 px-3 ml-1 rounded border border-primary-light bg-white text-primary-dark hover:bg-hover text-xs font-medium">
+          Ajustar
+        </button>
+      </div>
+    </div>
+
+    <app-organigrama-canvas #organigramaCanvas
+      [nodos]="grafo().nodos"
+      [aristas]="grafo().aristas"
+      [limites]="grafo().limites"
+      [leyendaNiveles]="leyenda().niveles"
+      [leyendaLineas]="leyenda().lineas"
+      [cargando]="cargandoOrganigrama()"
+      [seleccionId]="seleccionId()"
+      [enfocarId]="enfocarId()"
+      [aviso]="avisoOrganigrama()"
+      (seleccionar)="seleccionarNodo($event)" />
+  } @else {
+    <form class="flex flex-wrap items-center gap-3 px-4 py-4 border-b border-primary-light"
+      (submit)="$event.preventDefault()">
+      <div class="flex-1 min-w-[220px]">
+        <label for="buscarPuestoOrganizacional" class="sr-only">Buscar puesto</label>
+        <div class="relative">
+          <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-primary-light"
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="buscarPuestoOrganizacional" type="text"
+            placeholder="Buscar por código, nombre, área, nivel o tipo de línea..."
+            [value]="busqueda()" (input)="onBuscarTabla($any($event.target).value)"
+            class="w-full pl-9 pr-3 py-2 text-sm rounded border border-primary-light bg-white" />
+        </div>
+      </div>
+
+      <div>
+        <label for="filtroArea" class="sr-only">Área / unidad</label>
+        <select id="filtroArea"
+          (change)="onFiltroArea($any($event.target).value)"
+          class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
+          <option value="" [selected]="filtroAreaId() === ''">Todas las áreas / unidades</option>
+          @for (area of areas(); track area.id) {
+            <option [value]="area.id" [selected]="area.id === filtroAreaId()">{{ area.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="filtroNivel" class="sr-only">Nivel jerárquico</label>
+        <select id="filtroNivel"
+          (change)="onFiltroNivel($any($event.target).value)"
+          class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
+          <option value="" [selected]="filtroNivelId() === ''">Todos los niveles</option>
+          @for (nivel of niveles(); track nivel.id) {
+            <option [value]="nivel.id" [selected]="nivel.id === filtroNivelId()">{{ nivel.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="filtroLinea" class="sr-only">Tipo de línea</label>
+        <select id="filtroLinea"
+          (change)="onFiltroLinea($any($event.target).value)"
+          class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
+          <option value="" [selected]="filtroLineaId() === ''">Todos los tipos de línea</option>
+          @for (tipo of tiposLinea(); track tipo.id) {
+            <option [value]="tipo.id" [selected]="tipo.id === filtroLineaId()">{{ tipo.nombre }}</option>
+          }
+        </select>
+      </div>
+
+      <div>
+        <label for="filtroEstado" class="sr-only">Estado</label>
+        <select id="filtroEstado"
+          (change)="onFiltroEstado($any($event.target).value)"
+          class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
+          <option value="" [selected]="filtroActivo() === ''">Todos los estados</option>
+          <option value="true" [selected]="filtroActivo() === 'true'">Activo</option>
+          <option value="false" [selected]="filtroActivo() === 'false'">Inactivo</option>
+        </select>
+      </div>
+
+      @if (busqueda() || filtroAreaId() || filtroNivelId() || filtroLineaId() || filtroActivo()) {
+        <button type="button" (click)="limpiarFiltros()" title="Limpiar filtros"
+          aria-label="Limpiar filtros"
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-primary-light bg-white text-primary-light transition hover:bg-hover hover:text-primary-dark">
+          <app-custom-icon name="rotate-ccw" [size]="16"></app-custom-icon>
+        </button>
+      }
+    </form>
+
+    <div class="p-4">
+      <div class="overflow-x-auto">
+        <table class="gc-table min-w-full text-left">
+          <thead>
+            <tr>
+              <th class="gc-th w-12">#</th>
+              <th class="gc-th gc-th--left">Código</th>
+              <th class="gc-th gc-th--left">Nombre del puesto</th>
+              <th class="gc-th gc-th--left">Área / unidad</th>
+              <th class="gc-th gc-th--left">Nivel</th>
+              <th class="gc-th gc-th--left">Tipo de línea</th>
+              <th class="gc-th gc-th--left">Reporta a</th>
+              <th class="gc-th gc-th--left">Suplente</th>
+              <th class="gc-th">Activo</th>
+              <th class="gc-th">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (cargandoTabla()) {
+              <tr>
+                <td colspan="10" class="px-4 py-8 text-center text-primary-light">Cargando puestos...</td>
+              </tr>
+            } @else if (puestos().length === 0) {
+              <tr>
+                <td colspan="10" class="px-4 py-8 text-center text-primary-light">
+                  {{ busqueda() || filtroAreaId() || filtroNivelId() || filtroLineaId() || filtroActivo()
+                    ? 'Ningún puesto coincide con los filtros'
+                    : 'Aún no hay puestos organizacionales registrados' }}
+                </td>
+              </tr>
+            } @else {
+              @for (puesto of puestos(); track puesto.id; let i = $index) {
+                <tr [class.opacity-60]="!puesto.activo"
+                  [class.bg-hover]="puesto.id === seleccionId()"
+                  class="cursor-pointer" (click)="seleccionarNodo(puesto.id)">
+                  <td class="px-2 py-2 text-center">
+                    {{ (pagination().page - 1) * pagination().pageSize + i + 1 }}
+                  </td>
+                  <td class="px-2 py-2 font-mono text-xs">{{ puesto.codigo }}</td>
+                  <td class="px-2 py-2 font-medium">{{ puesto.nombre }}</td>
+                  <td class="px-2 py-2">{{ nombreArea(puesto) }}</td>
+                  <td class="px-2 py-2">
+                    @if (puesto.nivelJerarquico; as nivel) {
+                      <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[0.7rem] font-medium bg-primary/10 text-primary">
+                        {{ nivel.nombre }}
+                      </span>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td class="px-2 py-2 text-xs">
+                    <span class="inline-flex items-center gap-1.5">
+                      <span class="inline-block w-4 border-t-2"
+                        [style.borderTopStyle]="esLineaPunteada(puesto) ? 'dashed' : 'solid'"
+                        [style.borderTopColor]="esLineaPunteada(puesto) ? 'var(--hvc-accent-orange)' : 'var(--hvc-primary)'"></span>
+                      {{ nombreLinea(puesto) }}
+                    </span>
+                  </td>
+                  <td class="px-2 py-2 text-xs">{{ nombreSuperior(puesto) }}</td>
+                  <td class="px-2 py-2 text-xs">{{ nombreSuplente(puesto) }}</td>
+                  <td class="px-2 py-2 text-center">
+                    <label [for]="'switch-puesto-' + puesto.id"
+                      (click)="$event.stopPropagation()"
+                      class="relative inline-block w-9 h-5 cursor-pointer">
+                      <input type="checkbox" [id]="'switch-puesto-' + puesto.id"
+                        [checked]="puesto.activo"
+                        [disabled]="!esAdmin()"
+                        (click)="$event.stopPropagation()"
+                        (change)="cambiarEstado(puesto, $any($event.target).checked)"
+                        class="peer sr-only" />
+                      <span class="absolute inset-0 rounded-full transition-colors bg-gray-light
+                        peer-checked:bg-accent-gold peer-focus:outline-none peer-focus:ring-2 ring-primary
+                        peer-disabled:opacity-50"></span>
+                      <span class="absolute top-0.5 left-0.5 size-4 bg-white rounded-full shadow
+                        transition-transform peer-checked:translate-x-4"></span>
+                    </label>
+                  </td>
+                  <td class="px-2 py-2 text-center whitespace-nowrap">
+                    <div class="inline-flex items-center justify-center gap-1.5" (click)="$event.stopPropagation()">
+                      @if (esAdmin()) {
+                        <button type="button" (click)="abrirEditar(puesto)"
+                          class="org-accion org-accion--editar"
+                          title="Modificar" [attr.aria-label]="'Modificar ' + puesto.codigo">
+                          <app-custom-icon name="square-pen" color="#ffffff" [size]="16"></app-custom-icon>
+                        </button>
+                      }
+                      <button type="button" (click)="abrirOpciones(puesto)"
+                        class="org-accion org-accion--opciones"
+                        title="Opciones" [attr.aria-label]="'Opciones ' + puesto.codigo">
+                        <app-custom-icon name="sliders-horizontal" [size]="16"></app-custom-icon>
+                      </button>
+                      @if (esAdmin()) {
+                        <button type="button" (click)="abrirEliminar(puesto)"
+                          class="org-accion org-accion--eliminar"
+                          title="Eliminar" [attr.aria-label]="'Eliminar ' + puesto.codigo">
+                          <app-custom-icon name="trash-2" color="#ffffff" [size]="16"></app-custom-icon>
+                        </button>
+                      }
+                      <button type="button" (click)="abrirDetalle(puesto)"
+                        class="org-accion org-accion--detalle"
+                        title="Ver detalle" [attr.aria-label]="'Ver detalle de ' + puesto.codigo">
+                        <app-custom-icon name="eye" [size]="16"></app-custom-icon>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (pagination().totalItems > 0) {
+        <div class="mt-4 flex justify-center items-center">
+          <app-pagination [paginationObj]="pagination()" (changePage)="onChangePage($event)" [showText]="true" />
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- MODAL: CREAR / EDITAR PUESTO -->
+<div #upsertModal id="hs-upsert-puesto-organizacional"
+  class="hs-overlay hidden size-full fixed top-0 start-0 z-80 overflow-x-hidden overflow-y-auto pointer-events-none"
+  role="dialog" tabindex="-1" aria-labelledby="hs-upsert-puesto-organizacional-label">
+  <div
+    class="hs-overlay-open:mt-7 hs-overlay-open:opacity-100 hs-overlay-open:duration-500 mt-0 opacity-0 ease-out transition-all sm:max-w-2xl sm:w-full m-3 sm:mx-auto">
+    <div class="max-h-full overflow-hidden flex flex-col bg-white shadow-2xs rounded-xl pointer-events-auto border border-primary-light">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 id="hs-upsert-puesto-organizacional-label" class="font-bold text-primary-dark">
+          {{ nuevoPuesto() ? 'Nuevo puesto organizacional' : 'Modificar puesto organizacional' }}
+        </h3>
+        <button type="button" (click)="cerrarModalUpsert()"
+          class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto">
+        <app-upsert-puesto-organizacional
+          [puesto]="puestoEdit()"
+          [nuevo]="nuevoPuesto()"
+          [isLoading]="guardando()"
+          [areas]="areas()"
+          [niveles]="niveles()"
+          [tiposLinea]="tiposLinea()"
+          [puestosReferencia]="referenciasFormulario()"
+          [puestosSuplentes]="suplentesDisponibles()"
+          [errorCampo]="errorCampo()"
+          [formKey]="formKey()"
+          (save)="guardarPuesto($event)"
+          (cancel)="cerrarModalUpsert()" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: DETALLE DEL PUESTO (solo catálogo) -->
+<div #detalleModal id="hs-detalle-puesto-organizacional"
+  class="hs-overlay hidden size-full fixed top-0 start-0 z-80 overflow-x-hidden overflow-y-auto pointer-events-none"
+  role="dialog" tabindex="-1" aria-labelledby="hs-detalle-puesto-organizacional-label">
+  <div
+    class="hs-overlay-open:mt-7 hs-overlay-open:opacity-100 hs-overlay-open:duration-500 mt-0 opacity-0 ease-out transition-all sm:max-w-lg sm:w-full m-3 sm:mx-auto">
+    <div class="max-h-full overflow-hidden flex flex-col bg-white shadow-2xs rounded-xl pointer-events-auto border border-primary-light">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 id="hs-detalle-puesto-organizacional-label" class="font-bold text-primary-dark">
+          Detalle del puesto
+        </h3>
+        <button type="button" (click)="cerrarDetalle()"
+          class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+
+      @if (puestoDetalle(); as puesto) {
+        <div class="p-4 space-y-4 text-sm">
+          <div class="rounded-md bg-hover/60 px-3 py-2">
+            <p class="font-semibold text-primary-dark">{{ puesto.nombre }}</p>
+            <p class="font-mono text-xs text-primary-light">{{ puesto.codigo }}</p>
+          </div>
+
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">
+            <dt class="font-medium text-primary-light">Área / unidad</dt>
+            <dd class="text-primary-dark">{{ nombreArea(puesto) }}</dd>
+
+            <dt class="font-medium text-primary-light">Nivel jerárquico</dt>
+            <dd class="text-primary-dark">{{ puesto.nivelJerarquico?.nombre || '—' }}</dd>
+
+            <dt class="font-medium text-primary-light">Tipo de línea</dt>
+            <dd class="inline-flex items-center gap-1.5 text-primary-dark">
+              <span class="inline-block w-4 border-t-2"
+                [style.borderTopStyle]="esLineaPunteada(puesto) ? 'dashed' : 'solid'"
+                [style.borderTopColor]="esLineaPunteada(puesto) ? 'var(--hvc-accent-orange)' : 'var(--hvc-primary)'"></span>
+              {{ nombreLinea(puesto) }}
+            </dd>
+
+            <dt class="font-medium text-primary-light">Reporta a</dt>
+            <dd class="text-primary-dark">{{ nombreSuperior(puesto) }}</dd>
+
+            <dt class="font-medium text-primary-light">Suplente</dt>
+            <dd class="text-primary-dark">{{ nombreSuplente(puesto) }}</dd>
+
+            <dt class="font-medium text-primary-light">Estado</dt>
+            <dd>
+              <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[0.7rem] font-medium"
+                [class]="puesto.activo ? 'bg-accent-gold/25 text-primary-dark' : 'bg-gray-light text-primary-light'">
+                {{ puesto.activo ? 'Activo' : 'Inactivo' }}
+              </span>
+            </dd>
+
+            <dt class="font-medium text-primary-light">Creado</dt>
+            <dd class="text-primary-dark">{{ fecha(puesto.created_at) }}</dd>
+
+            <dt class="font-medium text-primary-light">Actualizado</dt>
+            <dd class="text-primary-dark">{{ fecha(puesto.updated_at) }}</dd>
+          </dl>
+        </div>
+
+        <div class="flex justify-end gap-2 py-3 px-4 border-t border-primary-light">
+          <button type="button" (click)="verDesdeDetalle(puesto.id)"
+            class="inline-flex items-center gap-2 px-4 py-2 text-sm rounded border border-primary-light bg-white text-primary-dark hover:bg-hover">
+            <app-custom-icon name="network" [size]="16"></app-custom-icon>
+            Ver en organigrama
+          </button>
+          <button type="button" (click)="cerrarDetalle()"
+            class="btn-hvc-primary px-4 py-2 text-sm rounded">
+            Cerrar
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: OPCIONES DEL PUESTO (solo catálogo) -->
+<div #opcionesModal id="hs-opciones-puesto-organizacional"
+  class="hs-overlay hidden size-full fixed top-0 start-0 z-80 overflow-x-hidden overflow-y-auto pointer-events-none"
+  role="dialog" tabindex="-1" aria-labelledby="hs-opciones-puesto-organizacional-label">
+  <div
+    class="hs-overlay-open:mt-7 hs-overlay-open:opacity-100 hs-overlay-open:duration-500 mt-0 opacity-0 ease-out transition-all sm:max-w-lg sm:w-full m-3 sm:mx-auto">
+    <div class="max-h-full overflow-hidden flex flex-col bg-white shadow-2xs rounded-xl pointer-events-auto border border-primary-light">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 id="hs-opciones-puesto-organizacional-label" class="font-bold text-primary-dark">
+          Opciones del puesto
+        </h3>
+        <button type="button" (click)="cerrarOpciones()"
+          class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+
+      @if (puestoOpciones(); as puesto) {
+        <div class="p-4 space-y-4">
+          <div class="rounded-md bg-hover/60 px-3 py-2">
+            <p class="text-sm font-semibold text-primary-dark">{{ puesto.nombre }}</p>
+            <p class="font-mono text-xs text-primary-light">{{ puesto.codigo }}</p>
+          </div>
+
+          <div>
+            <label for="opcionesSuplente" class="mb-1 block text-xs font-medium text-primary-dark">
+              Puesto suplente
+            </label>
+            <select id="opcionesSuplente"
+              [value]="opcionesSuplenteId() ?? ''"
+              (change)="opcionesSuplenteId.set($any($event.target).value || null)"
+              class="w-full px-3 py-2 text-sm rounded border border-primary-light bg-white">
+              <option value="" [selected]="!opcionesSuplenteId()">Sin suplente</option>
+              @for (suplente of suplentesOpciones(); track suplente.id) {
+                <option [value]="suplente.id" [selected]="suplente.id === opcionesSuplenteId()">
+                  {{ suplente.codigo }} · {{ suplente.nombre }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between gap-4 rounded-md border border-primary-light px-3 py-2">
+            <div>
+              <p class="text-sm text-primary-dark">Estado del puesto</p>
+              <p class="text-xs text-primary-light">
+                {{ opcionesActivo() ? 'Activo' : 'Inactivo' }}
+              </p>
+            </div>
+            <label for="opcionesActivo" class="relative inline-block w-9 h-5 cursor-pointer">
+              <input type="checkbox" id="opcionesActivo"
+                [checked]="opcionesActivo()"
+                (change)="opcionesActivo.set($any($event.target).checked)"
+                class="peer sr-only" />
+              <span class="absolute inset-0 rounded-full transition-colors bg-gray-light
+                peer-checked:bg-accent-gold peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+              <span class="absolute top-0.5 left-0.5 size-4 bg-white rounded-full shadow
+                transition-transform peer-checked:translate-x-4"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 py-3 px-4 border-t border-primary-light">
+          <button type="button" (click)="cerrarOpciones()"
+            class="px-4 py-2 text-sm rounded border border-primary-light bg-white text-primary-dark hover:bg-hover">
+            Cancelar
+          </button>
+          <button type="button" (click)="guardarOpciones()" [disabled]="guardandoOpciones()"
+            class="btn-hvc-primary px-4 py-2 text-sm rounded disabled:opacity-60">
+            {{ guardandoOpciones() ? 'Guardando...' : 'Guardar cambios' }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ELIMINAR PUESTO (solo catálogo) -->
+<div #eliminarModal id="hs-eliminar-puesto-organizacional"
+  class="hs-overlay hidden size-full fixed top-0 start-0 z-80 overflow-x-hidden overflow-y-auto pointer-events-none"
+  role="dialog" tabindex="-1" aria-labelledby="hs-eliminar-puesto-organizacional-label">
+  <div
+    class="hs-overlay-open:mt-7 hs-overlay-open:opacity-100 hs-overlay-open:duration-500 mt-0 opacity-0 ease-out transition-all sm:max-w-lg sm:w-full m-3 sm:mx-auto">
+    <div class="max-h-full overflow-hidden flex flex-col bg-white shadow-2xs rounded-xl pointer-events-auto border border-primary-light">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 id="hs-eliminar-puesto-organizacional-label" class="font-bold text-primary-dark">
+          Eliminar puesto organizacional
+        </h3>
+        <button type="button" (click)="cerrarEliminar()"
+          class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+
+      @if (puestoEliminar(); as puesto) {
+        <div class="p-4 space-y-3 text-sm text-primary-dark">
+          <p>
+            ¿Confirma la eliminación de
+            <span class="font-semibold">{{ puesto.nombre }}</span>
+            (<span class="font-mono text-xs">{{ puesto.codigo }}</span>)?
+          </p>
+
+          @if (descendientesEliminar().length) {
+            <div class="rounded-md border border-accent-orange/50 bg-accent-orange/10 px-3 py-2 text-xs">
+              <p class="font-medium">
+                Este puesto tiene {{ descendientesEliminar().length }}
+                {{ descendientesEliminar().length === 1 ? 'subordinado' : 'subordinados' }}.
+                Revise la estructura antes de continuar.
+              </p>
+              <ul class="mt-1 max-h-28 overflow-y-auto pl-4 list-disc text-primary-dark">
+                @for (hijo of descendientesEliminar(); track hijo.id) {
+                  <li>{{ hijo.codigo }} · {{ hijo.nombre }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          <p class="text-xs text-primary-light">Esta acción no se puede deshacer.</p>
+        </div>
+
+        <div class="flex justify-end gap-2 py-3 px-4 border-t border-primary-light">
+          <button type="button" (click)="cerrarEliminar()"
+            class="px-4 py-2 text-sm rounded border border-primary-light bg-white text-primary-dark hover:bg-hover">
+            Cancelar
+          </button>
+          <button type="button" (click)="confirmarEliminar()" [disabled]="eliminando()"
+            class="px-4 py-2 text-sm rounded bg-accent-orange text-white hover:opacity-90 disabled:opacity-60">
+            {{ eliminando() ? 'Eliminando...' : 'Eliminar' }}
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: AUTORIZACIÓN DE SEGUNDO USUARIO -->
+<app-modal-autorizacion
+  [permisoCodigo]="autorizacionService.datosAutorizacion()?.permisoCodigo || ''"
+  [permisoId]="autorizacionService.datosAutorizacion()?.permisoId || ''"
+  [isLoading]="autorizacionService.procesando()"
+  (confirm)="autorizacionService.confirmarAutorizacion($event)"
+  (cancel)="autorizacionService.cerrarModal()" />
