@@ -23,6 +23,7 @@ jobs:
     name: "Despliegue del Frontend"
     needs: ejecutar-seguridad
     uses: ./.github/workflows/deploy-frontend.yml
+    secrets: inherit
     with:
       runner-tag: "production"
       deploy-dir: "/opt/fundea/app-hvc-kapital"
