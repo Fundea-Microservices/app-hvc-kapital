@@ -63,6 +63,10 @@ export const routes: Routes = [
                         loadComponent: () => import('./config/pages/catalogos-page/catalogos-page'),
                     },
                     {
+                        path: 'estructura-organizacional',
+                        loadComponent: () => import('./config/pages/estructura-organizacional-page/estructura-organizacional-page'),
+                    },
+                    {
                         path: 'roles',
                         loadComponent: () => import('./auth/pages/rol-page/rol-page'),
                     },

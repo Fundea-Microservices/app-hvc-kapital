@@ -1,0 +1,173 @@
+<form [formGroup]="form()" (ngSubmit)="onSubmit()" class="space-y-4" novalidate>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div>
+      <label for="puesto-codigo" class="block text-sm font-medium mb-1 text-primary-dark">
+        Código de puesto <span class="text-danger">*</span>
+      </label>
+      <input id="puesto-codigo" type="text" formControlName="codigo" maxlength="20"
+        (input)="onCodigoInput($event)" placeholder="Ej. PST-GOB-01"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary font-mono uppercase" />
+      @if (controlInvalido('codigo')) {
+        <div class="mt-1 text-xs text-danger">
+          @if (form().get('codigo')?.errors?.['required']) { <p>El código es obligatorio.</p> }
+          @if (form().get('codigo')?.errors?.['maxlength']) { <p>Máximo 20 caracteres.</p> }
+          @if (form().get('codigo')?.errors?.['pattern']) {
+            <p>Solo mayúsculas, números y guion (sin espacios).</p>
+          }
+        </div>
+      }
+      @if (mostrarError('codigo')) {
+        <p class="mt-1 text-xs text-danger">{{ errorCampo()?.mensaje }}</p>
+      } @else {
+        <p class="mt-1 text-[0.7rem] text-primary-light">Se guarda en mayúsculas.</p>
+      }
+    </div>
+
+    <div>
+      <label for="puesto-nombre" class="block text-sm font-medium mb-1 text-primary-dark">
+        Nombre del puesto <span class="text-danger">*</span>
+      </label>
+      <input id="puesto-nombre" type="text" formControlName="nombre" maxlength="150"
+        placeholder="Ej. Gerente Comercial"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary" />
+      @if (controlInvalido('nombre')) {
+        <div class="mt-1 text-xs text-danger">
+          @if (form().get('nombre')?.errors?.['required']) { <p>El nombre es obligatorio.</p> }
+          @if (form().get('nombre')?.errors?.['maxlength']) { <p>Máximo 150 caracteres.</p> }
+        </div>
+      }
+      @if (mostrarError('nombre')) {
+        <p class="mt-1 text-xs text-danger">{{ errorCampo()?.mensaje }}</p>
+      }
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div>
+      <label for="puesto-area" class="block text-sm font-medium mb-1 text-primary-dark">
+        Área / Unidad <span class="text-danger">*</span>
+      </label>
+      <select id="puesto-area" formControlName="areaId"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white">
+        <option value="" disabled>Seleccione un área / unidad</option>
+        @for (area of areas(); track area.id) {
+          <option [value]="area.id">{{ area.nombre }} ({{ area.codigo }})</option>
+        }
+      </select>
+      @if (mostrarError('areaId')) {
+        <p class="mt-1 text-xs text-danger">{{ errorCampo()?.mensaje }}</p>
+      } @else if (controlInvalido('areaId')) {
+        <p class="mt-1 text-xs text-danger">El área / unidad es obligatoria.</p>
+      }
+    </div>
+
+    <div>
+      <label for="puesto-nivel" class="block text-sm font-medium mb-1 text-primary-dark">
+        Nivel jerárquico <span class="text-danger">*</span>
+      </label>
+      <select id="puesto-nivel" formControlName="nivelJerarquicoId"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white">
+        <option value="" disabled>Seleccione un nivel</option>
+        @for (nivel of niveles(); track nivel.id) {
+          <option [value]="nivel.id">{{ nivel.nombre }}</option>
+        }
+      </select>
+      @if (mostrarError('nivelJerarquicoId')) {
+        <p class="mt-1 text-xs text-danger">{{ errorCampo()?.mensaje }}</p>
+      } @else if (controlInvalido('nivelJerarquicoId')) {
+        <p class="mt-1 text-xs text-danger">El nivel jerárquico es obligatorio.</p>
+      }
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div>
+      <label for="puesto-superior" class="block text-sm font-medium mb-1 text-primary-dark">
+        Puesto superior (reporta a)
+        @if (!esNivelRaiz()) { <span class="text-danger">*</span> }
+      </label>
+      <select id="puesto-superior" formControlName="puestoSuperiorId"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
+        <option value="">— Sin puesto superior (raíz) —</option>
+        @for (superior of superiorOpciones(); track superior.id) {
+          <option [value]="superior.id">{{ etiqueta(superior) }}</option>
+        }
+      </select>
+      @if (mostrarError('puestoSuperiorId')) {
+        <p class="mt-1 text-xs text-danger">{{ errorCampo()?.mensaje }}</p>
+      } @else if (esNivelRaiz()) {
+        <p class="mt-1 text-[0.7rem] text-primary-light">
+          Este es el primer nivel jerárquico: puede quedar sin puesto superior.
+        </p>
+      } @else if (nivelSeleccionado() && !superiorOpciones().length) {
+        <p class="mt-1 text-[0.7rem] text-danger">
+          No hay puestos activos en el nivel {{ nivelAnterior()?.nombre }} para asignar como superior.
+        </p>
+      } @else {
+        <p class="mt-1 text-[0.7rem] text-primary-light">
+          Se listan únicamente puestos activos del nivel inmediatamente anterior.
+        </p>
+      }
+    </div>
+
+    <div>
+      <label for="puesto-linea" class="block text-sm font-medium mb-1 text-primary-dark">
+        Tipo de línea <span class="text-danger">*</span>
+      </label>
+      <select id="puesto-linea" formControlName="tipoLineaId"
+        class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white">
+        <option value="" disabled>Seleccione un tipo de línea</option>
+        @for (tipo of tiposLineaDisponibles(); track tipo.id) {
+          <option [value]="tipo.id">{{ tipo.nombre }}</option>
+        }
+      </select>
+      @if (mostrarError('tipoLineaId')) {
+        <p class="mt-1 text-xs text-danger">{{ errorCampo()?.mensaje }}</p>
+      } @else if (bloqueaLineaPunteada()) {
+        <p class="mt-1 text-[0.7rem] text-primary-light">
+          El nivel operativo no admite línea punteada de asesoría.
+        </p>
+      }
+    </div>
+  </div>
+
+  <div>
+    <label for="puesto-suplente" class="block text-sm font-medium mb-1 text-primary-dark">
+      Puesto suplente <span class="text-[0.75rem] font-normal text-primary-light">(opcional)</span>
+    </label>
+    <select id="puesto-suplente" formControlName="puestoSuplenteId"
+      class="w-full px-3 py-2 text-sm border rounded-md focus:ring-2 border-primary-light ring-primary bg-white">
+      <option value="">— Sin suplente —</option>
+      @for (suplente of puestosSuplentes(); track suplente.id) {
+        <option [value]="suplente.id">{{ etiqueta(suplente) }}</option>
+      }
+    </select>
+    @if (mostrarError('puestoSuplenteId')) {
+      <p class="mt-1 text-xs text-danger">{{ errorCampo()?.mensaje }}</p>
+    } @else {
+      <p class="mt-1 text-[0.7rem] text-primary-light">
+        El suplente debe estar activo y no puede ser subordinado del titular.
+      </p>
+    }
+  </div>
+
+  <label class="relative inline-flex items-center cursor-pointer gap-3">
+    <input type="checkbox" formControlName="activo" class="sr-only peer" />
+    <span class="w-11 h-6 rounded-full transition-colors bg-gray-light peer-checked:bg-accent-gold
+      peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+    <span class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-md
+      transition-transform peer-checked:translate-x-5"></span>
+    <span class="text-sm font-medium text-primary-dark">Activo</span>
+  </label>
+
+  <div class="flex items-center justify-end gap-2 pt-1">
+    <button type="button" (click)="onCancel()" [disabled]="isLoading()"
+      class="px-4 py-2 text-sm rounded border border-primary-light bg-white disabled:opacity-50">
+      Cancelar
+    </button>
+    <button type="submit" [disabled]="isLoading()"
+      class="btn-hvc-primary px-4 py-2 text-sm rounded disabled:opacity-50 disabled:cursor-not-allowed">
+      {{ isLoading() ? 'Guardando...' : btnText }}
+    </button>
+  </div>
+</form>
