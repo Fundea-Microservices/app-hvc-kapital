@@ -25,6 +25,6 @@ jobs:
     uses: ./.github/workflows/deploy-frontend.yml
     with:
       runner-tag: "development"
-      deploy-dir: "/var/www/ProyectosFundea/hvc-kapital/app/app-hvc-kapital/browser"
+      deploy-dir: "/var/www/app-hvc-kapital/browser"
       environment-name: "development"
     
