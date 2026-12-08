@@ -52,14 +52,19 @@ jobs:
       - name: Instalar dependencias
         run: npm ci --prefer-offline --no-audit
 
-      - name: Generar environment.prod.ts con Secrets de GitHub
+      - name: Generar environment.ts con Secrets de GitHub
         run: |
           mkdir -p src/environments
           API_URL="${{ secrets.FUNDEA_DEV_API_URL }}"
           API_PREFIX="${{ secrets.FUNDEA_DEV_PREFIX }}"
 
-          # Crea o sobrescribe el archivo de producción usando los secrets
-          cat <<EOF > src/environments/environment.prod.ts
+          if [ -z "${API_URL}" ] || [ -z "${API_PREFIX}" ]; then
+            echo "❌ Faltan secrets requeridos en el environment '${{ inputs.environment-name }}': FUNDEA_DEV_API_URL o FUNDEA_DEV_PREFIX están vacíos."
+            exit 1
+          fi
+
+          # Sobrescribe environment.ts usando los secrets del environment
+          cat <<EOF > src/environments/environment.ts
           export const environment = {
               production: true,
               path: '${API_URL}',

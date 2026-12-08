@@ -23,8 +23,9 @@ jobs:
     name: "Despliegue del Frontend"
     needs: ejecutar-seguridad
     uses: ./.github/workflows/deploy-frontend.yml
+    secrets: inherit
     with:
       runner-tag: "development"
-      deploy-dir: "/var/www/ProyectosFundea/hvc-kapital/app/app-hvc-kapital/browser"
+      deploy-dir: "/var/www/app-hvc-kapital/browser"
       environment-name: "development"
     
