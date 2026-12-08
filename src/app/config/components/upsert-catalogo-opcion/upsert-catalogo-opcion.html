@@ -64,11 +64,7 @@
       </p>
     } @else if (form().get('opcionPadreId')?.touched && form().get('opcionPadreId')?.invalid) {
       <p class="mt-1 text-xs text-danger">Debe seleccionar una opción padre.</p>
-    } @else {
-      <p class="mt-1 text-[0.7rem] text-primary-light">
-        Solo se listan opciones activas del catálogo padre.
-      </p>
-    }
+    } 
   </div>
 
   <div class="flex flex-wrap items-center gap-6 pt-1">
@@ -90,10 +86,6 @@
       <span class="text-sm font-medium text-primary-dark">Por defecto</span>
     </label>
   </div>
-
-  <p class="text-[0.7rem] text-primary-light">
-    “Por defecto” es exclusivo por rama: al marcarlo se desmarca la opción hermana de la misma rama.
-  </p>
 
   <div class="flex items-center justify-end gap-2 pt-1">
     <button type="button" (click)="onCancel()" [disabled]="isLoading()"
