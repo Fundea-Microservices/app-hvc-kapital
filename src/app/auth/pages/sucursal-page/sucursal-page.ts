@@ -90,7 +90,7 @@ export default class SucursalPageComponent {
   openUpsertModal(nuevo: boolean, sucursal: ISucursal = emptySucursal) {
     this.nuevaSucursal.set(nuevo);
     this.sucursalEdit.set({ ...sucursal });
-    this.modal.update(m => ({ ...m, titulo: nuevo ? 'Nueva Sucursal' : 'Editar Sucursal' }));
+    this.modal.update(m => ({ ...m, titulo: nuevo ? 'Nueva Sede' : 'Editar Sede' }));
     const modalEl = this.upsertModal.nativeElement;
     if ((window as any).HSOverlay) new (window as any).HSOverlay(modalEl).open();
   }

@@ -142,9 +142,8 @@
 
   <div class="grid grid-cols-1 sm:grid-cols-1 gap-3">
     <div>
-      <label class="block text-sm font-medium mb-1 text-primary-dark">Sucursal <span class="font-normal text-gray-light">(opcional)</span></label>
+      <label class="block text-sm font-medium mb-1 text-primary-dark">Sede<span class="font-normal text-gray-light"></span></label>
       <select formControlName="sucursalId" class="w-full px-3 py-2 border rounded-md focus:ring-2 border-primary-light ring-primary">
-        <option value="">Sin sucursal</option>
         @for (s of (sucursales() || []); track s.id) {
         <option [value]="s.id">{{ s.nombre }}</option>
         }
