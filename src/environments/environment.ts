@@ -1,9 +1,9 @@
-const API_URL = 'http://172.25.5.11:3200/'
+const API_URL = 'https://api-dev-hvc.fundea.org.gt/'
 
 export const environment = {
     production: true,
     path: API_URL,
-    apiPath: (API_URL) + 'v1',
+    apiPath: (API_URL) + 'dev',
     tokenCheckInterval: 5,  // minutos
     diasAtrasMovimientos: 1,
 };

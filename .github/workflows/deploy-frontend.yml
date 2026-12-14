@@ -55,11 +55,11 @@ jobs:
       - name: Generar environment.ts con Secrets de GitHub
         run: |
           mkdir -p src/environments
-          API_URL="${{ secrets.FUNDEA_DEV_API_URL }}"
-          API_PREFIX="${{ secrets.FUNDEA_DEV_PREFIX }}"
+          API_URL="${{ secrets.HVC_DEV_API_URL }}"
+          API_PREFIX="${{ secrets.HVC_DEV_PREFIX }}"
 
           if [ -z "${API_URL}" ] || [ -z "${API_PREFIX}" ]; then
-            echo "❌ Faltan secrets requeridos en el environment '${{ inputs.environment-name }}': FUNDEA_DEV_API_URL o FUNDEA_DEV_PREFIX están vacíos."
+            echo "❌ Faltan secrets requeridos en el environment '${{ inputs.environment-name }}': HVC_DEV_API_URL o HVC_DEV_PREFIX están vacíos."
             exit 1
           fi
 
