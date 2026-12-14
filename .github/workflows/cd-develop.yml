@@ -25,7 +25,9 @@ jobs:
     uses: ./.github/workflows/deploy-frontend.yml
     secrets: inherit
     with:
-      runner-tag: "development"
+      # Solo el runner "localhost" tiene la etiqueta "hvc" (desarrollotrans también
+      # tiene "development", así que esa etiqueta sola no basta).
+      runner-tag: "hvc"
       deploy-dir: "/var/www/app-hvc-kapital/browser"
       environment-name: "development"
     

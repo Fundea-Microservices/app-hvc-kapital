@@ -24,7 +24,7 @@ jobs:
   deploy-frontend:
     name: "Desplegar Frontend (${{ inputs.environment-name }})"
     # GitHub Actions exige que el runner tenga TODAS las etiquetas de la lista.
-    # Esto garantiza aislamiento total entre desarrollotrans y Fundea_pro.
+    # Usar una etiqueta única por servidor (ej. "hvc") para no caer en otro runner.
     runs-on: [self-hosted, Linux, X64, "${{ inputs.runner-tag }}"]
     environment: ${{ inputs.environment-name }}
     env:
