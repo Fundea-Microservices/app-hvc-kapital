@@ -1,0 +1,55 @@
+<div class="space-y-5">
+  <div>
+    <h2 class="text-base font-bold text-primary-dark">Íconos permitidos</h2>
+    <p class="text-xs text-primary-light">
+      Solo los nombres de esta whitelist se aceptan en <code>iconoOverride</code> y
+      <code>boton.icono</code>. Se identifican por nombre (minúsculas y guiones) y no se renombran.
+    </p>
+  </div>
+
+  <div class="flex flex-wrap items-end gap-3">
+    <form [formGroup]="form" (ngSubmit)="agregar()" class="flex items-end gap-2">
+      <div>
+        <label class="mb-1 block text-xs font-semibold text-primary-dark" for="icono-nombre">Nuevo ícono</label>
+        <input id="icono-nombre" formControlName="nombre" maxlength="80" placeholder="square-pen"
+          class="rounded border border-primary-light px-3 py-2 text-sm" />
+        @if (form.controls.nombre.touched && form.controls.nombre.invalid) {
+          <p class="mt-1 text-xs text-danger">Solo minúsculas, números y guiones.</p>
+        }
+      </div>
+      <button type="submit" [disabled]="form.invalid || ocupado() || !puedeCrear()"
+        class="btn-hvc-primary rounded px-4 py-2 text-sm disabled:opacity-50">
+        Agregar
+      </button>
+    </form>
+
+    <div class="ml-auto">
+      <label class="mb-1 block text-xs font-semibold text-primary-dark" for="icono-buscar">Buscar</label>
+      <input id="icono-buscar" [value]="busqueda()" (input)="busqueda.set($any($event.target).value)"
+        placeholder="Filtrar íconos…"
+        class="rounded border border-primary-light px-3 py-2 text-sm" />
+    </div>
+  </div>
+
+  <div class="flex flex-wrap gap-2">
+    @for (icono of filtrados(); track icono.nombre) {
+      <div class="flex items-center gap-2 rounded border border-primary-light/60 px-2 py-1 text-sm"
+        [class.opacity-60]="!icono.activo">
+        <code class="text-xs text-primary-dark">{{ icono.nombre }}</code>
+
+        <button type="button" (click)="alternar(icono)" [disabled]="!puedeEditar() || ocupado()"
+          class="rounded px-1.5 py-0.5 text-[11px] disabled:opacity-40"
+          [class.text-success]="icono.activo" [class.text-primary-light]="!icono.activo">
+          {{ icono.activo ? 'activo' : 'inactivo' }}
+        </button>
+
+        <button type="button" (click)="pedirEliminar(icono)" [disabled]="!puedeEliminar() || ocupado()"
+          class="rounded px-1.5 py-0.5 text-[11px] text-danger hover:bg-danger/10 disabled:opacity-40">
+          quitar
+        </button>
+      </div>
+    } @empty {
+      <p class="text-sm text-primary-light">No hay íconos que coincidan con el filtro.</p>
+    }
+  </div>
+</div>

@@ -35,9 +35,19 @@ export const routes: Routes = [
                 loadComponent: () => import('./auth/pages/mi-perfil-page/mi-perfil-page'),
             },
             {
+                path: 'dinamico/:codigo',
+                loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
+            },
+            {
                 path: 'config',
                 canActivate: [AccessGuard],
                 children: [
+                    {
+                        // Requiere acceso al menú /config/ui-builder (AccessGuard)
+                        // y además el permiso UI_CONFIG_LEER dentro de la vista.
+                        path: 'ui-builder',
+                        loadComponent: () => import('./config/ui-builder/ui-builder-page'),
+                    },
                     {
                         path: 'menus',
                         loadComponent: () => import('./auth/pages/menu-page/menu-page'),

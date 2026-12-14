@@ -1,0 +1,33 @@
+<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-primary-light">
+  <div class="flex items-center gap-2 min-w-0">
+    <app-custom-icon [name]="icono()" [size]="20"></app-custom-icon>
+    <div class="min-w-0">
+      <h2 class="text-lg font-semibold text-primary-dark truncate">{{ titulo() }}</h2>
+      @if (pantalla()?.codigo) {
+        <p class="text-xs text-primary-light font-mono">{{ pantalla()?.codigo }}</p>
+      }
+    </div>
+  </div>
+
+  @if (botones().length > 0) {
+    <div class="flex flex-wrap gap-2">
+      @for (boton of botones(); track boton.id) {
+        <button
+          type="button"
+          [class]="clasesBoton(boton)"
+          [attr.title]="boton.tooltip || boton.etiqueta"
+          [attr.aria-label]="boton.etiqueta"
+          (click)="emitir(boton)">
+          @if (boton.icono) {
+            <app-custom-icon
+              [name]="boton.icono"
+              [size]="16"
+              [color]="boton.variante === 'PRIMARY' || boton.variante === 'DANGER' ? '#ffffff' : ''">
+            </app-custom-icon>
+          }
+          <span>{{ boton.etiqueta }}</span>
+        </button>
+      }
+    </div>
+  }
+</div>

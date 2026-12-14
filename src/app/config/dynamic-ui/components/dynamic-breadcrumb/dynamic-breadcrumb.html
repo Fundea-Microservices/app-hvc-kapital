@@ -1,0 +1,23 @@
+<nav class="mb-4" aria-label="breadcrumb">
+  <ol class="flex flex-wrap text-sm text-primary-dark">
+    <li class="flex items-center">
+      <a routerLink="/dashboard" class="text-primary hover:underline">Inicio</a>
+      @if (items().length > 0) {
+        <span class="mx-2">></span>
+      }
+    </li>
+
+    @for (item of items(); track item.id; let ultimo = $last) {
+      <li class="flex items-center">
+        @if (!ultimo && item.pathWeb) {
+          <a [routerLink]="enlace(item)" class="text-primary hover:underline">{{ item.label }}</a>
+        } @else {
+          <span [class]="ultimo ? 'text-primary-light' : 'text-primary'">{{ item.label }}</span>
+        }
+        @if (!ultimo) {
+          <span class="mx-2">></span>
+        }
+      </li>
+    }
+  </ol>
+</nav>

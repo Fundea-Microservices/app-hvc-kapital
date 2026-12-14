@@ -1,0 +1,136 @@
+<form [formGroup]="form" (ngSubmit)="enviar()" class="space-y-5">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 class="text-base font-bold text-primary-dark">Pantalla</h2>
+      <p class="text-xs text-primary-light">
+        Metadatos de la vista, layout y menú asociado (relación 1:1).
+      </p>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      @if (!esNueva) {
+        <button type="button" (click)="verVista()"
+          class="rounded border border-primary-light bg-white px-3 py-2 text-sm text-primary-dark hover:bg-hover">
+          Abrir vista real
+        </button>
+      }
+      @if (puedeEliminar() && !esNueva) {
+        <button type="button" (click)="pedirEliminar()" [disabled]="ocupado()"
+          class="rounded border border-danger/40 px-3 py-2 text-sm text-danger hover:bg-danger/10 disabled:opacity-50">
+          Eliminar
+        </button>
+      }
+      <button type="submit" [disabled]="form.invalid || ocupado() || !puedeEditar()"
+        class="btn-hvc-primary rounded px-4 py-2 text-sm disabled:opacity-50">
+        {{ esNueva ? 'Crear pantalla' : 'Guardar pantalla' }}
+      </button>
+    </div>
+  </div>
+
+  <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div>
+      <label class="mb-1 block text-xs font-semibold text-primary-dark" for="pantalla-codigo">Código *</label>
+      <input id="pantalla-codigo" formControlName="codigo" maxlength="80"
+        placeholder="CONFIG_CATALOGOS"
+        class="w-full rounded border border-primary-light px-3 py-2 text-sm uppercase" />
+      @if (form.controls.codigo.touched && form.controls.codigo.invalid) {
+        <p class="mt-1 text-xs text-danger">Use solo letras, números y guion bajo.</p>
+      }
+    </div>
+
+    <div>
+      <label class="mb-1 block text-xs font-semibold text-primary-dark" for="pantalla-titulo">Título</label>
+      <input id="pantalla-titulo" formControlName="tituloOverride" maxlength="160"
+        placeholder="Catálogos Maestros"
+        class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+    </div>
+
+    <div>
+      <label class="mb-1 block text-xs font-semibold text-primary-dark" for="pantalla-menu">Menú asociado</label>
+      <select id="pantalla-menu" formControlName="menuId"
+        class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+        <option value="">Sin menú</option>
+        @for (menu of menus(); track menu.id) {
+          <option [value]="menu.id">{{ menu.label }} ({{ menu.pathWeb || 'sin ruta' }})</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label class="mb-1 block text-xs font-semibold text-primary-dark" for="pantalla-tipo">Tipo</label>
+      <select id="pantalla-tipo" formControlName="tipo"
+        class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+        @for (tipo of tipos; track tipo) {
+          <option [value]="tipo">{{ tipo }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label class="mb-1 block text-xs font-semibold text-primary-dark" for="pantalla-layout">Layout</label>
+      <select id="pantalla-layout" formControlName="layout"
+        class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+        @for (layout of layouts; track layout) {
+          <option [value]="layout">{{ layout }}</option>
+        }
+      </select>
+    </div>
+
+    <div>
+      <label class="mb-1 block text-xs font-semibold text-primary-dark" for="pantalla-icono">Ícono (Lucide)</label>
+      <select id="pantalla-icono" formControlName="iconoOverride"
+        class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+        <option value="">Sin ícono</option>
+        @for (icono of iconos(); track icono.nombre) {
+          <option [value]="icono.nombre">{{ icono.nombre }}{{ icono.activo ? '' : ' (inactivo)' }}</option>
+        }
+      </select>
+    </div>
+
+    @if (form.controls.tipo.value === 'ESPECIAL') {
+      <div>
+        <label class="mb-1 block text-xs font-semibold text-primary-dark" for="pantalla-componente">Componente especial</label>
+        <input id="pantalla-componente" formControlName="componenteCodigo" maxlength="120"
+          placeholder="MAPA_SUCURSALES"
+          class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+      </div>
+    }
+
+    <div>
+      <label class="mb-1 block text-xs font-semibold text-primary-dark" for="pantalla-orden">Orden</label>
+      <input id="pantalla-orden" type="number" min="0" formControlName="orden"
+        class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+    </div>
+  </div>
+
+  <fieldset class="flex flex-wrap gap-x-6 gap-y-2 rounded border border-primary-light/60 p-3">
+    <legend class="px-1 text-xs font-semibold text-primary-light">Presentación</legend>
+
+    <label class="flex items-center gap-2 text-sm text-primary-dark">
+      <input type="checkbox" formControlName="mostrarBreadcrumb" class="accent-primary" />
+      Breadcrumb
+    </label>
+    <label class="flex items-center gap-2 text-sm text-primary-dark">
+      <input type="checkbox" formControlName="mostrarEncabezado" class="accent-primary" />
+      Encabezado
+    </label>
+    <label class="flex items-center gap-2 text-sm text-primary-dark">
+      <input type="checkbox" formControlName="mostrarFiltros" class="accent-primary" />
+      Filtros
+    </label>
+    <label class="flex items-center gap-2 text-sm text-primary-dark">
+      <input type="checkbox" formControlName="visible" class="accent-primary" />
+      Visible
+    </label>
+    <label class="flex items-center gap-2 text-sm text-primary-dark">
+      <input type="checkbox" formControlName="activo" class="accent-primary" />
+      Activo
+    </label>
+  </fieldset>
+
+  @if (!puedeEditar()) {
+    <p class="rounded border border-warning/40 bg-warning/10 p-2 text-xs text-primary-dark">
+      Su usuario no tiene UI_CONFIG_CREAR / UI_CONFIG_EDITAR: el formulario está en solo lectura.
+    </p>
+  }
+</form>
