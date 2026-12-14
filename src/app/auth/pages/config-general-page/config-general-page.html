@@ -263,19 +263,19 @@
 
           <div>
             <label for="codigoSIB" class="block mb-1 text-xs font-medium text-primary-dark">
-              Código Registro SIB <span class="text-danger">*</span>
+              Código de autorización RMVM / Agente de Valores <span class="text-danger">*</span>
             </label>
             <input id="codigoSIB" type="text" formControlName="codigoSIB" placeholder="Ej: SIB-E-45892"
               class="font-mono w-full px-3 py-2 text-sm rounded-md border border-primary-light bg-white focus:outline-none focus:ring-2 ring-primary"
               [class.border-danger]="invalido('codigoSIB')" />
             @if (invalido('codigoSIB')) {
-              <p class="mt-1 text-[0.7rem] text-danger">El código SIB es obligatorio (máx. 40).</p>
+              <p class="mt-1 text-[0.7rem] text-danger">El código Autorización RMVM es obligatorio (máx. 40).</p>
             }
           </div>
 
           <div>
             <label for="registroMercadoValores" class="block mb-1 text-xs font-medium text-primary-dark">
-              Registro Mercado de Valores <span class="text-danger">*</span>
+              Código de autorización RMVM / Agente de Bolsa <span class="text-danger">*</span>
             </label>
             <input id="registroMercadoValores" type="text" formControlName="registroMercadoValores"
               placeholder="Ej: RMV-GT-8842"
@@ -291,8 +291,9 @@
               Nombre Representante Legal <span class="text-danger">*</span>
             </label>
             <input id="representanteLegal" type="text" formControlName="representanteLegal"
+              readonly
               placeholder="Ej: Lic. Fernando Morales Arévalo"
-              class="w-full px-3 py-2 text-sm rounded-md border border-primary-light bg-white focus:outline-none focus:ring-2 ring-primary"
+              class="w-full px-3 py-2 text-sm rounded-md border border-primary-light bg-gray-100 text-gray-600 cursor-not-allowed focus:outline-none"
               [class.border-danger]="invalido('representanteLegal')" />
             @if (invalido('representanteLegal')) {
               <p class="mt-1 text-[0.7rem] text-danger">El nombre del representante legal es obligatorio (máx. 150).</p>
@@ -304,8 +305,9 @@
               DPI Representante Legal (CUI) <span class="text-danger">*</span>
             </label>
             <input id="dpiRepresentante" type="text" formControlName="dpiRepresentante" inputmode="numeric"
-              maxlength="13" placeholder="13 dígitos" (input)="onDpiInput($event)"
-              class="font-mono w-full px-3 py-2 text-sm rounded-md border border-primary-light bg-white focus:outline-none focus:ring-2 ring-primary"
+              readonly
+              maxlength="13" placeholder="13 dígitos"
+              class="font-mono w-full px-3 py-2 text-sm rounded-md border border-primary-light bg-gray-100 text-gray-600 cursor-not-allowed focus:outline-none"
               [class.border-danger]="invalido('dpiRepresentante')" />
             @if (invalido('dpiRepresentante')) {
               <p class="mt-1 text-[0.7rem] text-danger">El DPI debe contener exactamente 13 dígitos.</p>

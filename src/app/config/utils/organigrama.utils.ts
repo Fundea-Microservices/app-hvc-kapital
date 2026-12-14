@@ -27,6 +27,8 @@ export interface TemaOrganigrama {
   coloresPorNivel: Record<string, EstiloNodoOrganigrama>;
   /** Paleta de respaldo para niveles nuevos, indexada por `orden`. */
   paletaFallback: EstiloNodoOrganigrama[];
+  /** Estilo de los puestos con TIPO_LINEA = PUNTEADA (asesoría / comité). */
+  nodoPunteado: EstiloNodoOrganigrama;
   lineasPorTipo: Record<string, EstiloLineaOrganigrama>;
   lineaPorDefecto: EstiloLineaOrganigrama;
   resaltado: { trazo: string };
@@ -50,6 +52,9 @@ export const TEMA_HVC: TemaOrganigrama = {
     { fondo: '#A4ABBD', borde: '#8D9EBF', texto: '#071737', acento: '#1E335E' },
     { fondo: '#F9D3AD', borde: '#FA9A37', texto: '#071737', acento: '#1E335E' },
   ],
+  // Naranja fuerte de fondo con letras en azul fuerte: las ramas de
+  // asesoría/comité (línea punteada) se leen como acento dentro del organigrama.
+  nodoPunteado: { fondo: '#FA9A37', borde: '#1E335E', texto: '#1E335E', acento: '#071737' },
   lineasPorTipo: {
     SOLIDA: { trazo: '#1E335E', ancho: 2, guion: null },
     PUNTEADA: { trazo: '#FA9A37', ancho: 2, guion: '7 6' },
@@ -128,6 +133,14 @@ export interface OrganigramaLayoutConfig {
   altoNodo: number;
   /** Separación horizontal mínima entre dos puestos vecinos, en cualquier nivel. */
   gapHorizontal: number;
+  /**
+   * Separación horizontal del riel de asesoría/comité (línea punteada): más
+   * corta que `gapHorizontal` para que el riel quede pegado al tronco del padre.
+   * Se usa tanto entre el borde del padre y el riel como entre los punteados
+   * del mismo lado y contra el tramo del bus sólido; al ser solo un colchón,
+   * reducirlo comprime el riel sin desplazar ninguna línea.
+   */
+  gapRiel: number;
   /** Separación entre niveles jerárquicos visibles. */
   gapVertical: number;
   /** Separación vertical reducida para cadenas de hijo único. */
@@ -143,6 +156,7 @@ export const LAYOUT_POR_DEFECTO: OrganigramaLayoutConfig = {
   anchoNodo: 168,
   altoNodo: 68,
   gapHorizontal: 24,
+  gapRiel: 8,
   gapVertical: 44,
   gapVerticalCadena: 34,
   gapApilado: 16,
@@ -152,10 +166,10 @@ export const LAYOUT_POR_DEFECTO: OrganigramaLayoutConfig = {
 
 /**
  * Orden explícito y estable de hermanos, independiente del orden que entregue
- * el API: las ramas de asesoría/comité (línea punteada) van siempre a la
- * izquierda para que sus trazos discontinuos no crucen la jerarquía sólida;
- * después el nivel jerárquico, el código (natural, DIR-2 antes de DIR-10), el
- * nombre y, por último, el id para desempatar.
+ * el API: las ramas de asesoría/comité (línea punteada) se ordenan primero para
+ * que el reparto izquierda/derecha del riel lateral sea determinista; después
+ * el nivel jerárquico, el código (natural, DIR-2 antes de DIR-10), el nombre y,
+ * por último, el id para desempatar.
  */
 function compararHermanos(a: OrganigramaNodoDto, b: OrganigramaNodoDto): number {
   const punteadaA = a.tipoLinea?.codigo === TIPO_LINEA_PUNTEADA ? 0 : 1;
@@ -240,6 +254,8 @@ interface NodoTrabajo {
 interface ContornoSubarbol {
   nodo: NodoTrabajo;
   hijos: ContornoSubarbol[];
+  /** Asesoría / comité (línea punteada): no cuelgan como hijos, van al costado. */
+  staff: ContornoSubarbol[];
   /** Desplazamiento horizontal respecto al padre (o al eje virtual de raíces). */
   dx: number;
   /** Desplazamiento vertical respecto al borde superior del padre. */
@@ -288,8 +304,18 @@ export function aplanarArbol(arbol: OrganigramaNodoDto[]): OrganigramaNodoDto[] 
  * - En el último nivel de cada rama (todos los subordinados son hojas) los
  *   puestos se apilan en vertical, con sangría y colgando de un único tallo, para
  *   no ensanchar el organigrama.
- * - Las ramas de asesoría/comité (línea punteada) se dibujan en el árbol con
- *   arista discontinua, igual que el resto de subordinados.
+ * - Los puestos de asesoría/comité (línea punteada) NO se dibujan como hijos:
+ *   forman un nivel intermedio propio entre el padre y la primera generación
+ *   jerárquica. Si el padre tiene punteados, se reparten de a uno por lado del
+ *   tronco (izquierda, derecha) y, con más de dos, se abre otra fila debajo
+ *   alargando el tronco, repitiendo el reparto. Cada punteado se enlaza con un
+ *   bus horizontal propio a la altura de su tarjeta, sin rama vertical: los
+ *   buses no se enlazan entre sí, el único tramo compartido es el tronco. Los
+ *   hijos sólidos bajan todas esas filas de modo que ambas ramas nunca se leen
+ *   como hermanas. El bus sólido de los hijos, en cambio, se dibuja a media
+ *   separación vertical estándar sobre ellos (no en el punto medio del hueco),
+ *   así la línea se ve igual que en cualquier nivel jerárquico y no queda
+ *   levantada junto al riel ni obliga a tallos larguísimos.
  * - Raíces múltiples y ramas huérfanas se distribuyen en la banda superior.
  * - Un `Set` de visitados protege el recorrido ante ciclos anómalos.
  */
@@ -351,15 +377,28 @@ export function construirGrafo(
     if (raiz) raices.push(raiz);
   }
 
-  /** Cadena sin ramificación: un único subordinado. */
-  const esCadena = (nodo: NodoTrabajo): boolean => nodo.hijos.length === 1;
+  const esPunteada = (nodo: NodoTrabajo): boolean =>
+    nodo.api.tipoLinea?.codigo === TIPO_LINEA_PUNTEADA;
+
+  /** Subordinados jerárquicos (línea sólida): forman el árbol. */
+  const hijosJerarquicos = (nodo: NodoTrabajo): NodoTrabajo[] =>
+    nodo.hijos.filter((hijo) => !esPunteada(hijo));
+
+  /** Asesoría / comité (línea punteada): se dibujan al costado del tronco. */
+  const hijosAsesoria = (nodo: NodoTrabajo): NodoTrabajo[] => nodo.hijos.filter(esPunteada);
+
+  /** Cadena sin ramificación: un único subordinado jerárquico. */
+  const esCadena = (nodo: NodoTrabajo): boolean => hijosJerarquicos(nodo).length === 1;
 
   /**
    * Último nivel de la rama (los subordinados son hojas, Nivel Operativo): se
-   * dibujan apilados en una sola columna.
+   * dibujan apilados en una sola columna. Un puesto que solo tiene
+   * asesoría/comité no es hoja: ese subárbol ocupa su propia fila y se apilaría
+   * encima de sí mismo, dejando el tallo encima de los punteados.
    */
-  const apilaUltimosHijos = (nodo: NodoTrabajo): boolean =>
-    nodo.hijos.length > 1 && nodo.hijos.every((hijo) => hijo.hijos.length === 0);
+  const apilaUltimosHijos = (hijos: ContornoSubarbol[]): boolean =>
+    hijos.length > 1 &&
+    hijos.every((hijo) => hijo.hijos.length === 0 && hijo.staff.length === 0);
 
   const gapVerticalDe = (nodo: NodoTrabajo): number =>
     esCadena(nodo) ? cfg.gapVerticalCadena : cfg.gapVertical;
@@ -407,11 +446,32 @@ export function construirGrafo(
     return { izq: izqAcum, der: derAcum };
   };
 
+  /** Caja envolvente de un subárbol respecto al eje de su propio nodo. */
+  const extensionDe = (
+    contorno: ContornoSubarbol
+  ): { min: number; max: number; ancho: number } => {
+    let min = Infinity;
+    let max = -Infinity;
+    const fin = Math.max(contorno.izq.length, contorno.der.length);
+    for (let d = 0; d < fin; d++) {
+      const izq = contorno.izq[d];
+      const der = contorno.der[d];
+      if (izq !== undefined) min = Math.min(min, izq);
+      if (der !== undefined) max = Math.max(max, der);
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      return { min: -ancho / 2, max: ancho / 2, ancho };
+    }
+    return { min, max, ancho: max - min };
+  };
+
   const medir = (nodo: NodoTrabajo): ContornoSubarbol => {
-    const hijos = nodo.hijos.map(medir);
+    const hijos = hijosJerarquicos(nodo).map(medir);
+    const staff = hijosAsesoria(nodo).map(medir);
     const contorno: ContornoSubarbol = {
       nodo,
       hijos,
+      staff,
       dx: 0,
       dy: 0,
       izq: [],
@@ -422,12 +482,53 @@ export function construirGrafo(
     contorno.izq[0] = -ancho / 2;
     contorno.der[0] = ancho / 2;
 
-    if (!hijos.length) return contorno;
+    const gap = gapVerticalDe(nodo);
 
-    if (apilaUltimosHijos(nodo)) {
+    // Asesoría/comité ocupa filas propias (jerarquía intermedia) entre el padre
+    // y la primera generación jerárquica: un nodo por lado del tronco y, cuando
+    // hay más de dos, otra fila debajo (el tronco se alarga). Si hay punteados,
+    // los hijos sólidos bajan todos esos niveles para que no se lean como
+    // hermanos.
+    const pasoStaff = alto + gap;
+    /** Centro de la primera fila de punteados. */
+    const filaStaff = alto + gap;
+    /** Filas de punteados necesarias: un nodo por lado. */
+    const filasStaff = Math.ceil(staff.length / 2);
+    /** Niveles que ocupa el bloque intermedio en los contornos. */
+    const desfaseHijos = staff.length ? filasStaff : 0;
+
+    // Reparto horizontal de los punteados (un nodo por lado, alternando) y su
+    // altura: cada fila arranca debajo de todo lo que cuelga de las anteriores,
+    // para que el bus de cada nodo tenga el camino libre hasta el tronco.
+    const conExtension = staff.map((contornoStaff) => ({
+      contorno: contornoStaff,
+      ext: extensionDe(contornoStaff),
+    }));
+
+    const fondoPorFila: number[] = [];
+    conExtension.forEach((item, i) => {
+      const fila = Math.floor(i / 2);
+      const nominal = filaStaff + fila * pasoStaff;
+      const techoPrevio = fondoPorFila[fila - 1];
+      item.contorno.dy =
+        fila > 0 && techoPrevio !== undefined
+          ? Math.max(nominal, techoPrevio + cfg.gapVertical + alto / 2)
+          : nominal;
+
+      const fondo = item.contorno.dy + item.contorno.alto - alto / 2;
+      fondoPorFila[fila] = Math.max(fondoPorFila[fila] ?? -Infinity, fondo);
+    });
+
+    /** Fondo común de todo el bloque de punteados, relativo al padre. */
+    const fondoStaff = fondoPorFila.reduce((max, fondo) => Math.max(max, fondo), 0);
+
+    /** Fila (centro a centro) de la primera generación jerárquica. */
+    const primerFila = staff.length ? fondoStaff + cfg.gapVertical + alto / 2 : alto + gap;
+
+    if (hijos.length && apilaUltimosHijos(hijos)) {
       // Último nivel: los subordinados se apilan en una sola columna, con
       // sangría, compartiendo el mismo tallo vertical.
-      let siguienteY = alto + gapVerticalDe(nodo);
+      let siguienteY = primerFila;
       let izqCaja = -ancho / 2;
       let derCaja = ancho / 2;
 
@@ -451,28 +552,99 @@ export function construirGrafo(
       const paso = alto + cfg.gapVerticalCadena;
       const filas = Math.max(1, Math.floor((contorno.alto + alto / 2) / paso));
       for (let nivel = 1; nivel <= filas; nivel++) {
-        contorno.izq[nivel] = izqCaja;
-        contorno.der[nivel] = derCaja;
+        contorno.izq[nivel + desfaseHijos] = izqCaja;
+        contorno.der[nivel + desfaseHijos] = derCaja;
+      }
+    } else if (hijos.length) {
+      const acumulado = colocarHermanos(hijos, 1);
+
+      // El padre se centra entre su primer y último hijo.
+      const centro = (hijos[0].dx + hijos[hijos.length - 1].dx) / 2;
+      for (const hijo of hijos) {
+        hijo.dx -= centro;
+        hijo.dy = primerFila;
+        contorno.alto = Math.max(contorno.alto, hijo.dy + hijo.alto);
       }
 
-      return contorno;
+      for (let nivel = 1; nivel < acumulado.izq.length; nivel++) {
+        contorno.izq[nivel + desfaseHijos] = acumulado.izq[nivel] - centro;
+        contorno.der[nivel + desfaseHijos] = acumulado.der[nivel] - centro;
+      }
     }
 
-    const acumulado = colocarHermanos(hijos, 1);
-    const gap = gapVerticalDe(nodo);
+    if (!staff.length) return contorno;
 
-    // El padre se centra entre su primer y último hijo.
-    const centro = (hijos[0].dx + hijos[hijos.length - 1].dx) / 2;
-    for (const hijo of hijos) {
-      hijo.dx -= centro;
-      hijo.dy = alto + gap;
-      contorno.alto = Math.max(contorno.alto, hijo.dy + hijo.alto);
-    }
+    // Riel de asesoría/comité: un nodo por lado del tronco (izquierda, derecha)
+    // en cada fila. Con más de dos punteados se abre otra fila debajo, el tronco
+    // se alarga y se repite el mismo reparto: 1 → izq; 2 → izq + der;
+    // 3 → izq + der, luego izq; 4 → izq + der, izq + der; y así sucesivamente.
+    // Cada nodo tiene su propio bus horizontal a su altura; solo comparten el
+    // tronco, así que nunca se enlazan entre sí.
+    //
+    // El nodo se pega al tronco (a `gapRiel` del borde del padre) y solo se aleja
+    // lo necesario para no invadir, en cada fila que comparte, el bloque
+    // jerárquico de abajo.
+    conExtension.forEach((item, i) => {
+      const { contorno: staffContorno } = item;
+      const fila = Math.floor(i / 2);
+      const porIzquierda = i % 2 === 0;
 
-    for (let nivel = 1; nivel < acumulado.izq.length; nivel++) {
-      contorno.izq[nivel] = acumulado.izq[nivel] - centro;
-      contorno.der[nivel] = acumulado.der[nivel] - centro;
-    }
+      // Posición ideal: borde interior del subárbol a un `gapRiel` del eje.
+      let dx = porIzquierda
+        ? -ancho / 2 - cfg.gapRiel - item.ext.max
+        : ancho / 2 + cfg.gapRiel - item.ext.min;
+
+      const filas = Math.max(staffContorno.izq.length, staffContorno.der.length);
+
+      // Se abre lo justo contra lo que ya ocupa el bloque jerárquico en las
+      // filas que caen por debajo del riel; los punteados de otras filas no
+      // cuentan porque están a otra altura.
+      for (let d = 0; d < filas; d++) {
+        const baseIzq = staffContorno.izq[d];
+        const baseDer = staffContorno.der[d];
+        if (baseIzq === undefined || baseDer === undefined) continue;
+
+        const nivel = d + 1 + fila;
+        if (nivel <= filasStaff) continue;
+
+        if (porIzquierda) {
+          const tope = contorno.izq[nivel];
+          if (tope === undefined) continue;
+          const exceso = baseDer + dx - (tope - cfg.gapRiel);
+          if (exceso > 0) dx -= exceso;
+        } else {
+          const tope = contorno.der[nivel];
+          if (tope === undefined) continue;
+          const exceso = tope + cfg.gapRiel - (baseIzq + dx);
+          if (exceso > 0) dx += exceso;
+        }
+      }
+
+      staffContorno.dx = dx;
+
+      // El bloque ocupa su fila y, si cuelga algo de él, las filas de abajo.
+      for (let d = 0; d < filas; d++) {
+        const nivel = d + 1 + fila;
+        const izq = staffContorno.izq[d];
+        const der = staffContorno.der[d];
+        if (izq === undefined || der === undefined) continue;
+
+        if (contorno.izq[nivel] === undefined || izq + dx < contorno.izq[nivel]) {
+          contorno.izq[nivel] = izq + dx;
+        }
+        if (contorno.der[nivel] === undefined || der + dx > contorno.der[nivel]) {
+          contorno.der[nivel] = der + dx;
+        }
+      }
+
+      contorno.alto = Math.max(contorno.alto, staffContorno.dy + staffContorno.alto);
+
+      // El tronco atraviesa esta fila hasta la siguiente: se reserva su franja
+      // para que ningún subárbol vecino quede sobre él.
+      const nivelFila = fila + 1;
+      contorno.izq[nivelFila] = Math.min(contorno.izq[nivelFila] ?? Infinity, -cfg.gapRiel);
+      contorno.der[nivelFila] = Math.max(contorno.der[nivelFila] ?? -Infinity, cfg.gapRiel);
+    });
 
     return contorno;
   };
@@ -504,14 +676,21 @@ export function construirGrafo(
       y,
       ancho,
       alto,
-      estilo: estiloDeNivel(api.nivelJerarquico?.codigo, api.nivelJerarquico?.orden ?? 0, tema),
+      estilo:
+        api.tipoLinea?.codigo === TIPO_LINEA_PUNTEADA
+          ? tema.nodoPunteado
+          : estiloDeNivel(api.nivelJerarquico?.codigo, api.nivelJerarquico?.orden ?? 0, tema),
     });
   };
 
   const registrarArista = (padre: NodoTrabajo, hijo: NodoTrabajo, gapVertical: number): void => {
     const inicio: PuntoOrganigrama = { x: padre.x, y: padre.y + alto / 2 };
     const fin: PuntoOrganigrama = { x: hijo.x, y: hijo.y - alto / 2 };
-    const medioY = inicio.y + gapVertical / 2;
+    // El bus se dibuja a media separación vertical estándar por encima del hijo,
+    // no a la mitad del hueco: con el riel de punteados la separación real crece
+    // un nivel completo y el punto medio dejaría la línea pegada al padre, con
+    // tallos larguísimos. Así se ve igual que en cualquier nivel jerárquico.
+    const medioY = fin.y - Math.min(gapVertical / 2, cfg.gapVertical / 2);
 
     aristas.push({
       id: `${padre.api.id}->${hijo.api.id}`,
@@ -562,18 +741,69 @@ export function construirGrafo(
     }
   };
 
+  /**
+   * Conectores de asesoría/comité: el tronco del padre baja hasta la última fila
+   * de punteados y de él sale un bus horizontal independiente por cada nodo, a
+   * la altura de su tarjeta y sin rama vertical. Los buses nunca se enlazan
+   * entre sí: el único tramo compartido es el tronco.
+   */
+  const registrarConectorStaff = (padre: NodoTrabajo, staff: ContornoSubarbol[]): void => {
+    if (!staff.length) return;
+
+    const tronco: PuntoOrganigrama = { x: padre.x, y: padre.y + alto / 2 };
+    const finTronco: PuntoOrganigrama = {
+      x: padre.x,
+      y: Math.max(...staff.map((item) => item.nodo.y)),
+    };
+
+    // Tronco común: del borde inferior del padre hasta la última fila.
+    aristas.push({
+      id: `${padre.api.id}->asesoria`,
+      origen: tronco,
+      destino: finTronco,
+      tipo: TIPO_LINEA_PUNTEADA,
+      puntos: [tronco, finTronco],
+      resaltada: padre.api.coincide || staff.some((item) => item.nodo.api.coincide),
+    });
+
+    // Un bus por nodo, siempre desde el tronco a su propio costado.
+    for (const item of staff) {
+      const lado = item.nodo.x < padre.x ? -1 : 1;
+      const cercano = item.nodo.x - (lado * ancho) / 2;
+      if ((cercano - padre.x) * lado <= 0.5) continue;
+
+      const origen: PuntoOrganigrama = { x: padre.x, y: item.nodo.y };
+      const destino: PuntoOrganigrama = { x: cercano, y: item.nodo.y };
+      aristas.push({
+        id: `${padre.api.id}->${item.nodo.api.id}`,
+        origen,
+        destino,
+        tipo: tipoDeLinea(item.nodo.api),
+        puntos: [origen, destino],
+        resaltada: padre.api.coincide || item.nodo.api.coincide,
+      });
+    }
+  };
+
   const ubicar = (contorno: ContornoSubarbol, x: number, y: number): void => {
     contorno.nodo.x = x;
     contorno.nodo.y = y;
     registrarNodo(contorno.nodo, x, y);
 
-    const apilado = apilaUltimosHijos(contorno.nodo);
+    const apilado = apilaUltimosHijos(contorno.hijos);
     for (const hijo of contorno.hijos) {
       ubicar(hijo, x + hijo.dx, y + hijo.dy);
       if (!apilado) registrarArista(contorno.nodo, hijo.nodo, hijo.dy - alto);
     }
 
     if (apilado) registrarTallo(contorno.nodo, contorno.hijos);
+
+    // Asesoría/comité: van en sus propias filas (jerarquía intermedia), nunca
+    // como un hijo más del bloque jerárquico; cada uno con su bus desde el tronco.
+    for (const staff of contorno.staff) {
+      ubicar(staff, x + staff.dx, y + staff.dy);
+    }
+    registrarConectorStaff(contorno.nodo, contorno.staff);
   };
 
   const contornosRaiz = raices.map(medir);

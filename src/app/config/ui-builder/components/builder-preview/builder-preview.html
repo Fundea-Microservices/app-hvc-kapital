@@ -1,0 +1,115 @@
+<section class="rounded border border-primary-light/60">
+  <header class="flex flex-wrap items-center gap-3 border-b border-primary-light/60 bg-hover px-3 py-2">
+    <div class="min-w-0">
+      <h2 class="text-sm font-bold text-primary-dark">Vista previa reactiva</h2>
+      <p class="text-[11px] text-primary-light">
+        Componentes reales del esqueleto · datos en solo lectura (GET)
+      </p>
+    </div>
+
+    <div class="ml-auto flex flex-wrap items-center gap-2 text-xs">
+      @if (simularPermisos()) {
+        <div class="flex max-w-full flex-wrap items-center gap-1">
+          @for (permiso of permisosDisponibles(); track permiso.codigo) {
+            <button type="button" (click)="alternarPermiso.emit(permiso.codigo)"
+              class="rounded border px-1.5 py-0.5 text-[11px]"
+              [class.border-success]="permiso.visible"
+              [class.text-success]="permiso.visible"
+              [class.border-primary-light]="!permiso.visible"
+              [class.text-primary-light]="!permiso.visible"
+              [class.line-through]="!permiso.visible">
+              {{ permiso.codigo }}
+            </button>
+          } @empty {
+            <span class="text-[11px] text-primary-light">Sin permisos en la pantalla</span>
+          }
+        </div>
+      }
+
+      <label class="flex items-center gap-1 text-primary-dark">
+        <input type="checkbox" [checked]="simularPermisos()" (change)="alternarSimulacion.emit()"
+          class="accent-primary" />
+        Simular permisos
+      </label>
+
+      <button type="button" (click)="alternarModo()"
+        class="rounded border border-primary-light bg-white px-2 py-1 text-[11px] text-primary hover:bg-hover">
+        {{ modo() === 'desktop' ? 'Móvil' : 'Escritorio' }}
+      </button>
+    </div>
+  </header>
+
+  @if (!activo()) {
+    <p class="px-3 py-3 text-xs text-primary-light">
+      Vista previa contraída. Se actualiza automáticamente al editar el borrador.
+    </p>
+  } @else if (config(); as config) {
+    <div class="bg-white p-3">
+      <div class="mx-auto transition-all" [class.max-w-md]="modo() === 'movil'">
+        @if (config.pantalla.mostrarBreadcrumb) {
+          <app-dynamic-breadcrumb [items]="config.breadcrumb" />
+        }
+
+        <div class="overflow-hidden rounded-lg border border-primary-light/60 shadow-sm">
+          @if (config.pantalla.mostrarEncabezado) {
+            <app-dynamic-header
+              [pantalla]="config.pantalla"
+              [botones]="botonesCabecera()"
+              [acciones]="config.acciones" />
+          }
+
+          @if (config.pantalla.mostrarFiltros !== false && config.filtros.length > 0) {
+            <app-dynamic-filters [filtros]="config.filtros" (cambio)="alFiltrar($event)" />
+          }
+
+          <div class="p-3">
+            @for (cuerpo of config.cuerpos; track cuerpo.id) {
+              <div class="mb-4 last:mb-0">
+                @if (cuerpo.titulo && config.cuerpos.length > 1) {
+                  <h3 class="mb-1 text-xs font-semibold text-primary-dark">{{ cuerpo.titulo }}</h3>
+                }
+
+                @if (cuerpo.tipo === 'TABLA') {
+                  @if (estadoDe(cuerpo).error) {
+                    <p class="mb-1 rounded border border-danger/40 bg-danger/10 p-2 text-[11px] text-primary-dark">
+                      {{ estadoDe(cuerpo).error }}
+                    </p>
+                  }
+
+                  <app-dynamic-table
+                    [cuerpo]="cuerpo"
+                    [filas]="estadoDe(cuerpo).filas"
+                    [total]="estadoDe(cuerpo).total"
+                    [pagina]="estadoDe(cuerpo).pagina"
+                    [limite]="estadoDe(cuerpo).limite"
+                    [cargando]="estadoDe(cuerpo).cargando"
+                    [botonesFila]="botonesFila()"
+                    (paginaChange)="alCambiarPagina(cuerpo, $event)" />
+                } @else {
+                  <div class="rounded border border-dashed border-primary-light/60 p-4 text-center text-xs text-primary-light">
+                    Cuerpo COMPONENTE:
+                    <code class="text-primary-dark">{{ cuerpo.componenteCodigo || 'sin componenteCodigo' }}</code>
+                    <p class="mt-1">El registro de vistas especiales vive en <code>DYNAMIC_UI_COMPONENTES</code>.</p>
+                  </div>
+                }
+              </div>
+            } @empty {
+              <p class="py-6 text-center text-xs text-primary-light">
+                Aún no hay cuerpos: agregue uno en la pestaña “Cuerpo y columnas”.
+              </p>
+            }
+          </div>
+        </div>
+
+        <p class="mt-2 text-[11px] text-primary-light">
+          {{ config.botones.length }} botón(es) · {{ config.filtros.length }} filtro(s) ·
+          {{ config.cuerpos.length }} cuerpo(s) · versión {{ config.version }}
+        </p>
+      </div>
+    </div>
+  } @else {
+    <p class="px-3 py-4 text-xs text-primary-light">
+      Seleccione o cree una pantalla para ver la vista previa.
+    </p>
+  }
+</section>

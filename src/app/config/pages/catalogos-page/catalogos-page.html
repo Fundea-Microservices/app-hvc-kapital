@@ -142,9 +142,9 @@
                 <td class="px-2 py-2 text-center whitespace-nowrap">
                   <div class="inline-flex items-center gap-1">
                     <button type="button" (click)="abrirOpciones(c)"
-                      class="px-2 py-1 rounded text-xs transition bg-white border border-primary-light text-primary-dark hover:bg-hover"
+                      class="org-accion org-accion--opciones"
                       [attr.aria-label]="'Gestionar opciones de ' + c.nombre" title="Opciones">
-                      Opciones
+                      <app-custom-icon name="sliders-horizontal" [size]="16"></app-custom-icon>
                     </button>
                     <button type="button" (click)="abrirModalEditarCatalogo(c)"
                       class="px-2 py-1 rounded text-xs transition bg-primary text-white hover:opacity-90"

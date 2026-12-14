@@ -1,0 +1,113 @@
+<form class="flex flex-wrap items-center gap-3 px-4 py-4 border-b border-primary-light"
+  (submit)="$event.preventDefault()">
+  @for (filtro of visibles(); track filtro.id) {
+    <div class="flex items-center gap-1.5" [style.width.px]="filtro.anchoPx || null">
+      <label [for]="'ui-filtro-' + filtro.id" class="sr-only">{{ filtro.etiqueta }}</label>
+
+      @switch (filtro.tipoControl) {
+        @case ('SELECT') {
+          <select
+            [id]="'ui-filtro-' + filtro.id"
+            [value]="valorDe(filtro)"
+            [disabled]="!habilitado(filtro) || cargandoDe(filtro)"
+            (change)="alCambiar(filtro, $any($event.target).value)"
+            class="px-3 py-2 text-sm rounded border border-primary-light bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
+            <option value="">{{ cargandoDe(filtro) ? 'Cargando...' : filtro.etiqueta }}</option>
+            @for (opcion of opcionesDe(filtro); track opcion.valor) {
+              <option [value]="opcion.valor" [selected]="opcion.valor === valorDe(filtro)">
+                {{ opcion.texto }}
+              </option>
+            }
+          </select>
+        }
+
+        @case ('SELECT_MULTIPLE') {
+          <select
+            [id]="'ui-filtro-' + filtro.id"
+            multiple
+            [disabled]="!habilitado(filtro) || cargandoDe(filtro)"
+            (change)="alCambiar(filtro, seleccionados($any($event.target)))"
+            class="px-3 py-2 text-sm rounded border border-primary-light bg-white min-h-24 disabled:bg-hover/50">
+            @for (opcion of opcionesDe(filtro); track opcion.valor) {
+              <option [value]="opcion.valor"
+                [selected]="valoresMultiples(filtro).includes(opcion.valor)">
+                {{ opcion.texto }}
+              </option>
+            }
+          </select>
+        }
+
+        @case ('BOOLEAN') {
+          <select
+            [id]="'ui-filtro-' + filtro.id"
+            [value]="valorDe(filtro)"
+            (change)="alCambiar(filtro, $any($event.target).value)"
+            class="px-3 py-2 text-sm rounded border border-primary-light bg-white">
+            <option value="">{{ filtro.etiqueta }}</option>
+            <option value="true">Sí</option>
+            <option value="false">No</option>
+          </select>
+        }
+
+        @case ('FECHA') {
+          <input
+            [id]="'ui-filtro-' + filtro.id"
+            type="date"
+            [value]="valorDe(filtro)"
+            (change)="alCambiar(filtro, $any($event.target).value)"
+            class="px-3 py-2 text-sm rounded border border-primary-light bg-white"
+            [attr.placeholder]="filtro.placeholder || filtro.etiqueta" />
+        }
+
+        @case ('RANGO_FECHA') {
+          <div class="flex items-center gap-1">
+            <input type="date" [value]="rangoDe(filtro)[0]"
+              (change)="alCambiarRango(filtro, 0, $any($event.target).value)"
+              class="px-2 py-2 text-sm rounded border border-primary-light bg-white"
+              [attr.aria-label]="filtro.etiqueta + ' desde'" />
+            <span class="text-primary-light text-xs">a</span>
+            <input type="date" [value]="rangoDe(filtro)[1]"
+              (change)="alCambiarRango(filtro, 1, $any($event.target).value)"
+              class="px-2 py-2 text-sm rounded border border-primary-light bg-white"
+              [attr.aria-label]="filtro.etiqueta + ' hasta'" />
+          </div>
+        }
+
+        @case ('NUMERO') {
+          <input
+            [id]="'ui-filtro-' + filtro.id"
+            type="number"
+            [value]="valorDe(filtro)"
+            [attr.placeholder]="filtro.placeholder || filtro.etiqueta"
+            (change)="alCambiar(filtro, $any($event.target).value)"
+            class="px-3 py-2 text-sm rounded border border-primary-light bg-white" />
+        }
+
+        @default {
+          <div class="relative flex-1 min-w-[200px]">
+            <input
+              [id]="'ui-filtro-' + filtro.id"
+              type="text"
+              [value]="valorDe(filtro)"
+              [attr.placeholder]="filtro.placeholder || filtro.etiqueta"
+              (change)="alCambiar(filtro, $any($event.target).value)"
+              (keydown.enter)="alCambiar(filtro, $any($event.target).value)"
+              class="w-full px-3 py-2 text-sm rounded border border-primary-light bg-white" />
+          </div>
+        }
+      }
+    </div>
+  }
+
+  @if (hayValores()) {
+    <button type="button" (click)="limpiar()" title="Limpiar filtros"
+      aria-label="Limpiar filtros"
+      class="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-primary-light bg-white text-primary-light transition hover:bg-hover hover:text-primary-dark">
+      <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="1 4 1 10 7 10"></polyline>
+        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+      </svg>
+    </button>
+  }
+</form>

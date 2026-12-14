@@ -9,7 +9,7 @@ import { IPagination } from '../../../../interfaces/shared';
 import { UpsertUsuarioComponent } from '../../components/upsert-usuario/upsert-usuario';
 import { ModalAutorizacionComponent } from '../../components/modal-autorizacion/modal-autorizacion';
 import { RolService } from '../../../../services/auth/rol.service';
-import { PuestoService } from '../../../../services/auth/puesto.service';
+import { EstructuraOrganizacionalService } from '../../../../services/config/estructura-organizacional.service';
 import { SucursalService } from '../../../../services/auth/sucursal.service';
 import { AuthService } from '../../../../services/auth/auth.service';
 import { ISucursal } from '../../../../interfaces/auth';
@@ -42,7 +42,7 @@ const emptyUsuario: IUsuario = {
 export default class UsuariosPageComponent {
   usuariosService = inject(UsuariosService);
   rolService = inject(RolService);
-  puestoService = inject(PuestoService);
+  estructuraService = inject(EstructuraOrganizacionalService);
   sucursalService = inject(SucursalService);
   private authService = inject(AuthService);
   autorizacionService = inject(AutorizacionService);
@@ -94,11 +94,19 @@ export default class UsuariosPageComponent {
   async fetchRolesYPuestos() {
     const [rolesResp, puestosResp, sucursalesResp] = await Promise.all([
       this.rolService.getRoles({ all: true }),
-      this.puestoService.getPuestos({ all: true }),
+      this.estructuraService.listar({ todos: true, activo: true }),
       this.sucursalService.getSucursales({ limit: 200 })
     ]);
     if (rolesResp?.success) this.rolesList.set(rolesResp.data || []);
-    if (puestosResp?.success) this.puestosList.set(puestosResp.data || []);
+    if (puestosResp?.success) {
+      // Puestos reales de la estructura organizacional (organigrama).
+      this.puestosList.set(
+        (puestosResp.data || []).map((puesto) => ({
+          id: puesto.id,
+          nombre: `${puesto.codigo} · ${puesto.nombre}`,
+        }))
+      );
+    }
     if (sucursalesResp?.success) this.sucursalesList.set(sucursalesResp.data || []);
   }
 

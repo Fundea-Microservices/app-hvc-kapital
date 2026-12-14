@@ -1,0 +1,85 @@
+<div class="space-y-3">
+  <div class="flex items-center justify-between">
+    <div>
+      <h2 class="text-base font-bold text-primary-dark">Módulos y menús</h2>
+      <p class="text-xs text-primary-light">Jerarquía real de <code>auth.Menu</code>.</p>
+    </div>
+    <button type="button" (click)="crear()"
+      class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary hover:bg-hover">
+      + Pantalla
+    </button>
+  </div>
+
+  <ng-template #nodo let-item>
+    <li>
+      <div class="rounded px-2 py-1.5 hover:bg-hover">
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" (click)="menu(item.menu.id)"
+            class="min-w-0 flex-1 text-left text-sm font-semibold text-primary-dark">
+            <span class="truncate">{{ item.menu.label }}</span>
+            @if (!item.menu.activo) {
+              <span class="ml-1 text-[11px] font-normal text-danger">inactivo</span>
+            }
+          </button>
+          @if (item.menu.orden) {
+            <span class="shrink-0 text-[11px] text-primary-light">#{{ item.menu.orden }}</span>
+          }
+        </div>
+
+        @if (pantallaDe(item.menu.id); as pantalla) {
+          <button type="button" (click)="seleccionar(pantalla.id)"
+            class="mt-1 flex w-full items-center gap-1 rounded px-1.5 py-1 text-left text-xs"
+            [class.bg-primary]="seleccionadaId() === pantalla.id"
+            [class.text-white]="seleccionadaId() === pantalla.id"
+            [class.text-primary]="seleccionadaId() !== pantalla.id">
+            <span aria-hidden="true">▸</span>
+            <span class="truncate">{{ pantalla.codigo }}</span>
+          </button>
+        } @else {
+          <p class="mt-1 px-1.5 text-[11px] text-primary-light">Sin pantalla asociada</p>
+        }
+      </div>
+
+      @if (item.hijos.length > 0) {
+        <ul class="ml-3 border-l border-primary-light/40 pl-2">
+          @for (hijo of item.hijos; track hijo.menu.id) {
+            <ng-container *ngTemplateOutlet="nodo; context: { $implicit: hijo }" />
+          }
+        </ul>
+      }
+    </li>
+  </ng-template>
+
+  @if (arbol().length === 0) {
+    <p class="rounded border border-primary-light/60 p-3 text-xs text-primary-light">
+      No hay menús registrados.
+    </p>
+  } @else {
+    <ul class="space-y-0.5">
+      @for (item of arbol(); track item.menu.id) {
+        <ng-container *ngTemplateOutlet="nodo; context: { $implicit: item }" />
+      }
+    </ul>
+  }
+
+  @if (pantallasSinMenu().length > 0) {
+    <div class="rounded border border-primary-light/60">
+      <p class="border-b border-primary-light/60 bg-hover px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-primary-dark">
+        Pantallas sin menú
+      </p>
+      <ul class="p-1">
+        @for (pantalla of pantallasSinMenu(); track pantalla.id) {
+          <li>
+            <button type="button" (click)="seleccionar(pantalla.id)"
+              class="w-full rounded px-2 py-1 text-left text-xs"
+              [class.bg-primary]="seleccionadaId() === pantalla.id"
+              [class.text-white]="seleccionadaId() === pantalla.id"
+              [class.text-primary]="seleccionadaId() !== pantalla.id">
+              {{ pantalla.codigo }}
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</div>

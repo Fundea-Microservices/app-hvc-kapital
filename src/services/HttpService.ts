@@ -29,9 +29,13 @@ export class HttpService {
     return headers;
   }
 
-  public get<T>(url: string, params?: { [key: string]: any }): Observable<HttpResponse<T>> {
+  public get<T>(
+    url: string,
+    params?: { [key: string]: any },
+    extraHeaders: { [key: string]: string } = {}
+  ): Observable<HttpResponse<T>> {
     const options = {
-      headers: this.setHeaders(),
+      headers: this.setHeaders(extraHeaders),
       params: params ? new HttpParams({ fromObject: params }) : undefined,
       observe: 'response' as const
     };

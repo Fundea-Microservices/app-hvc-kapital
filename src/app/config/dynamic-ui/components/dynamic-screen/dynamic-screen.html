@@ -1,0 +1,75 @@
+@if (error()) {
+  <div class="rounded-lg border border-danger/40 bg-danger/10 p-4 text-sm text-primary-dark" role="alert">
+    <p class="font-semibold">No se pudo cargar la pantalla</p>
+    <p class="mt-1">{{ error() }}</p>
+    <button type="button" (click)="refrescar()"
+      class="mt-3 px-4 py-2 text-sm rounded border border-primary-light bg-white">
+      Reintentar
+    </button>
+  </div>
+} @else if (cargando() && !config()) {
+  <div class="rounded-lg border border-primary-light bg-white p-8 text-center text-primary-light">
+    Cargando vista dinámica...
+  </div>
+} @else if (config(); as config) {
+  @if (pantalla()?.mostrarBreadcrumb !== false) {
+    <app-dynamic-breadcrumb [items]="breadcrumb()" />
+  }
+
+  <div class="shadow rounded-lg border border-primary-light">
+    @if (pantalla()?.mostrarEncabezado !== false) {
+      <app-dynamic-header
+        [pantalla]="pantalla()"
+        [botones]="botonesCabecera()"
+        [acciones]="config.acciones"
+        (accion)="alAccionCabecera($event)" />
+    }
+
+    @if (pantalla()?.mostrarFiltros !== false && filtros().length > 0) {
+      <app-dynamic-filters [filtros]="filtros()" (cambio)="alCambiarFiltros($event)" />
+    }
+
+    <div class="p-4">
+      @for (cuerpo of cuerpos(); track cuerpo.id) {
+        @if (cuerpo.tipo === 'TABLA') {
+          <section class="mb-6 last:mb-0">
+            @if (cuerpo.titulo && cuerpos().length > 1) {
+              <h3 class="mb-2 text-sm font-semibold text-primary-dark">{{ cuerpo.titulo }}</h3>
+            }
+
+            @if (estadoDe(cuerpo).error) {
+              <div class="rounded border border-danger/40 bg-danger/10 p-3 text-sm" role="alert">
+                {{ estadoDe(cuerpo).error }}
+              </div>
+            }
+
+            <app-dynamic-table
+              [cuerpo]="cuerpo"
+              [filas]="estadoDe(cuerpo).filas"
+              [total]="estadoDe(cuerpo).total"
+              [pagina]="estadoDe(cuerpo).pagina"
+              [limite]="estadoDe(cuerpo).limite"
+              [cargando]="estadoDe(cuerpo).cargando"
+              [botonesFila]="botonesFila()"
+              (accionFila)="alAccionFila($event)"
+              (alternar)="alAlternar($event)"
+              (paginaChange)="alCambiarPagina(cuerpo, $event)" />
+          </section>
+        } @else {
+          <section class="mb-6 last:mb-0">
+            @if (cuerpo.titulo) {
+              <h3 class="mb-2 text-sm font-semibold text-primary-dark">{{ cuerpo.titulo }}</h3>
+            }
+            <app-dynamic-body-host [cuerpo]="cuerpo" />
+          </section>
+        }
+      }
+
+      @if (cuerpos().length === 0) {
+        <p class="py-8 text-center text-primary-light">
+          Esta pantalla no tiene cuerpos visibles para su usuario.
+        </p>
+      }
+    </div>
+  </div>
+}
