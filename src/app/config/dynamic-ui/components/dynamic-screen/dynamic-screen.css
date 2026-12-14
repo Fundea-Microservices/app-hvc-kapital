@@ -1,0 +1,7 @@
+:host {
+  display: block;
+}
+
+:host ::ng-deep .ding-body-host {
+  min-height: 4rem;
+}

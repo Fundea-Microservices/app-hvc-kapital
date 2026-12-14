@@ -1,0 +1,12 @@
+<app-dynamic-screen
+  [codigo]="codigo()"
+  (accionDelegada)="alAccionDelegada($event)" />
+
+<!-- Modal de Autorización (flujo 428 de las acciones administrativas) -->
+<app-modal-autorizacion
+  [permisoId]="autorizacionService.datosAutorizacion()?.permisoId || ''"
+  [permisoCodigo]="autorizacionService.datosAutorizacion()?.permisoCodigo || ''"
+  [isLoading]="autorizacionService.procesando()"
+  (confirm)="autorizacionService.confirmarAutorizacion($event)"
+  (cancel)="autorizacionService.cerrarModal()"
+/>

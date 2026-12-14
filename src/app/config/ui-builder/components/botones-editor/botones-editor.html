@@ -1,0 +1,318 @@
+<div class="space-y-5">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h2 class="text-base font-bold text-primary-dark">Botones y acciones</h2>
+      <p class="text-xs text-primary-light">
+        Los botones apuntan a una acción; la acción define tipo, endpoint y confirmación.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" (click)="nuevaAccion()" [disabled]="!puedeCrear() || ocupado()"
+        class="rounded border border-primary-light bg-white px-3 py-2 text-sm text-primary-dark hover:bg-hover disabled:opacity-50">
+        Nueva acción
+      </button>
+      <button type="button" (click)="nuevoBoton()" [disabled]="!puedeCrear() || ocupado() || !pantallaId()"
+        class="btn-hvc-primary rounded px-4 py-2 text-sm disabled:opacity-50">
+        Nuevo botón
+      </button>
+    </div>
+  </div>
+
+  @if (!pantallaId()) {
+    <p class="rounded border border-primary-light/60 p-3 text-sm text-primary-light">
+      Cree o seleccione una pantalla para administrar sus botones.
+    </p>
+  } @else {
+    <div class="grid gap-4 lg:grid-cols-3">
+      @for (ambito of ambitos; track ambito) {
+        <section class="rounded border border-primary-light/60">
+          <header class="flex items-center justify-between border-b border-primary-light/60 bg-hover px-3 py-2">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-primary-dark">{{ ambito }}</h3>
+            <span class="rounded-full bg-white px-2 text-xs text-primary">{{ botonesDe(ambito).length }}</span>
+          </header>
+
+          <ul class="divide-y divide-primary-light/40">
+            @for (boton of botonesDe(ambito); track boton.id) {
+              <li class="flex items-start justify-between gap-2 px-3 py-2">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-primary-dark">{{ boton.etiqueta }}</p>
+                  <p class="truncate text-xs text-primary-light">
+                    {{ boton.codigo }} · {{ boton.variante }} · orden {{ boton.orden }}
+                  </p>
+                  <p class="truncate text-xs text-primary-light">
+                    Acción: {{ accionDe(boton)?.codigo || 'sin acción' }}
+                  </p>
+                  <p class="truncate text-xs text-primary-light">
+                    Permiso: {{ codigoPermiso(boton.permisoId) }}
+                    @if (!boton.visible) { · <span class="text-warning">oculto</span> }
+                    @if (!boton.activo) { · <span class="text-danger">inactivo</span> }
+                  </p>
+                </div>
+
+                <div class="flex shrink-0 gap-1">
+                  <button type="button" (click)="editarBoton(boton)" [disabled]="!puedeEditar() || ocupado()"
+                    class="rounded px-2 py-1 text-xs text-primary hover:bg-hover disabled:opacity-40">Editar</button>
+                  <button type="button" (click)="pedirEliminarBoton(boton)" [disabled]="!puedeEliminar() || ocupado()"
+                    class="rounded px-2 py-1 text-xs text-danger hover:bg-danger/10 disabled:opacity-40">Eliminar</button>
+                </div>
+              </li>
+            } @empty {
+              <li class="px-3 py-4 text-center text-xs text-primary-light">Sin botones.</li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    <section class="rounded border border-primary-light/60">
+      <header class="border-b border-primary-light/60 bg-hover px-3 py-2">
+        <h3 class="text-xs font-bold uppercase tracking-wide text-primary-dark">Acciones configuradas</h3>
+      </header>
+      <ul class="divide-y divide-primary-light/40">
+        @for (accion of acciones(); track accion.id) {
+          <li class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <div class="min-w-0">
+              <p class="truncate text-sm font-semibold text-primary-dark">
+                {{ accion.codigo }}
+                <span class="ml-1 rounded bg-hover px-1.5 py-0.5 text-[11px] font-normal text-primary">
+                  {{ accion.tipo }} · {{ accion.ejecucion }}
+                </span>
+              </p>
+              <p class="truncate text-xs text-primary-light">
+                {{ accion.descripcion || 'Sin descripción' }}
+                @if (accion.endpoint) { · {{ accion.metodoHttp }} {{ accion.endpoint }} }
+              </p>
+            </div>
+            <div class="flex shrink-0 gap-1">
+              <button type="button" (click)="editarAccion(accion)" [disabled]="!puedeEditar() || ocupado()"
+                class="rounded px-2 py-1 text-xs text-primary hover:bg-hover disabled:opacity-40">Editar</button>
+              <button type="button" (click)="pedirEliminarAccion(accion)" [disabled]="!puedeEliminar() || ocupado()"
+                class="rounded px-2 py-1 text-xs text-danger hover:bg-danger/10 disabled:opacity-40">Eliminar</button>
+            </div>
+          </li>
+        } @empty {
+          <li class="px-3 py-4 text-center text-xs text-primary-light">
+            No hay acciones; cree una antes de configurar botones.
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (modo() === 'boton') {
+    <form [formGroup]="formBoton" (ngSubmit)="guardarBoton()"
+      class="space-y-4 rounded border border-primary/40 bg-hover/40 p-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-primary-dark">
+          {{ botonEdit() ? 'Editar botón ' + botonEdit()?.codigo : 'Nuevo botón' }}
+        </h3>
+        <button type="button" (click)="cerrarEditor()" class="rounded px-2 py-1 text-xs text-primary hover:bg-white">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-codigo">Código *</label>
+          <input id="boton-codigo" formControlName="codigo" maxlength="80" placeholder="NUEVO"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm uppercase" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-etiqueta">Etiqueta *</label>
+          <input id="boton-etiqueta" formControlName="etiqueta" maxlength="120" placeholder="Nuevo catálogo"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-accion">Acción *</label>
+          <select id="boton-accion" formControlName="accionId"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+            <option value="">Seleccione una acción</option>
+            @for (accion of acciones(); track accion.id) {
+              <option [value]="accion.id">{{ accion.codigo }} · {{ accion.tipo }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-ambito">Ámbito</label>
+          <select id="boton-ambito" formControlName="ambito"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+            @for (ambito of ambitos; track ambito) { <option [value]="ambito">{{ ambito }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-variante">Variante</label>
+          <select id="boton-variante" formControlName="variante"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+            @for (variante of variantes; track variante) { <option [value]="variante">{{ variante }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-icono">Ícono</label>
+          <select id="boton-icono" formControlName="icono"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+            <option value="">Sin ícono</option>
+            @for (icono of iconos(); track icono.nombre) {
+              <option [value]="icono.nombre">{{ icono.nombre }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-permiso">Permiso</label>
+          <select id="boton-permiso" formControlName="permisoId"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+            <option value="">Sin permiso (siempre visible)</option>
+            @for (permiso of permisos(); track permiso.id) {
+              <option [value]="permiso.id">{{ permiso.codigo }}</option>
+            }
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-orden">Orden</label>
+          <input id="boton-orden" type="number" min="0" formControlName="orden"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="boton-tooltip">Tooltip</label>
+          <input id="boton-tooltip" formControlName="tooltip" maxlength="200"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+        </div>
+      </div>
+
+      <details class="rounded border border-primary-light/60 bg-white p-3">
+        <summary class="cursor-pointer text-xs font-semibold text-primary-dark">Visibilidad condicional</summary>
+        <div class="mt-3 grid gap-3 md:grid-cols-3">
+          <div>
+            <label class="mb-1 block text-xs text-primary-light" for="boton-vcampo">Campo</label>
+            <input id="boton-vcampo" formControlName="visibleSiCampo"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-primary-light" for="boton-vop">Operador</label>
+            <select id="boton-vop" formControlName="visibleSiOperador"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              <option value="">—</option>
+              @for (operador of ['EQ','NEQ','IN','TRUE','FALSE']; track operador) {
+                <option [value]="operador">{{ operador }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label class="mb-1 block text-xs text-primary-light" for="boton-vvalor">Valor</label>
+            <input id="boton-vvalor" formControlName="visibleSiValor"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <p class="mt-2 text-[11px] text-primary-light">
+          El shell base aún no evalúa estas condiciones; quedan declaradas para la capa de página.
+        </p>
+      </details>
+
+      <div class="flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-2 text-sm text-primary-dark">
+          <input type="checkbox" formControlName="soloEscritorio" class="accent-primary" /> Solo escritorio
+        </label>
+        <label class="flex items-center gap-2 text-sm text-primary-dark">
+          <input type="checkbox" formControlName="visible" class="accent-primary" /> Visible
+        </label>
+        <label class="flex items-center gap-2 text-sm text-primary-dark">
+          <input type="checkbox" formControlName="activo" class="accent-primary" /> Activo
+        </label>
+
+        <button type="submit" [disabled]="formBoton.invalid || ocupado() || !puedeEditar()"
+          class="btn-hvc-primary ml-auto rounded px-4 py-2 text-sm disabled:opacity-50">
+          {{ botonEdit() ? 'Guardar botón' : 'Crear botón' }}
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (modo() === 'accion') {
+    <form [formGroup]="formAccion" (ngSubmit)="guardarAccion()"
+      class="space-y-4 rounded border border-primary/40 bg-hover/40 p-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold text-primary-dark">
+          {{ accionEdit() ? 'Editar acción ' + accionEdit()?.codigo : 'Nueva acción' }}
+        </h3>
+        <button type="button" (click)="cerrarEditor()" class="rounded px-2 py-1 text-xs text-primary hover:bg-white">
+          Cerrar
+        </button>
+      </div>
+
+      <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-codigo">Código *</label>
+          <input id="accion-codigo" formControlName="codigo" maxlength="80" placeholder="ELIMINAR_CATALOGO"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm uppercase" />
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-tipo">Tipo</label>
+          <select id="accion-tipo" formControlName="tipo"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+            @for (tipo of tiposAccion; track tipo) { <option [value]="tipo">{{ tipo }}</option> }
+          </select>
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-ejecucion">Ejecución</label>
+          <select id="accion-ejecucion" formControlName="ejecucion"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+            <option value="CLIENTE">CLIENTE</option>
+            <option value="SERVIDOR">SERVIDOR</option>
+          </select>
+        </div>
+        <div class="md:col-span-2 lg:col-span-1">
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-descripcion">Descripción</label>
+          <input id="accion-descripcion" formControlName="descripcion" maxlength="300"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+        </div>
+        @if (requiereEndpoint()) {
+          <div class="md:col-span-2">
+            <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-endpoint">Endpoint</label>
+            <input id="accion-endpoint" formControlName="endpoint" maxlength="300" placeholder="/v1/catalogos/:id"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-metodo">Método</label>
+            <select id="accion-metodo" formControlName="metodoHttp"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              <option value="">—</option>
+              @for (metodo of metodos; track metodo) { <option [value]="metodo">{{ metodo }}</option> }
+            </select>
+          </div>
+        }
+        <div class="md:col-span-2 lg:col-span-3">
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-params">Parámetros JSON</label>
+          <textarea id="accion-params" formControlName="parametrosJson" rows="2"
+            placeholder='{ "origen": "ui-builder" }'
+            class="w-full rounded border border-primary-light px-3 py-2 font-mono text-xs"></textarea>
+          @if (jsonInvalido) {
+            <p class="mt-1 text-xs text-danger">El texto no es un JSON válido.</p>
+          }
+        </div>
+        <div>
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-conf-titulo">Título de confirmación</label>
+          <input id="accion-conf-titulo" formControlName="confirmacionTitulo" maxlength="160"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="accion-conf-texto">Texto de confirmación</label>
+          <input id="accion-conf-texto" formControlName="confirmacionTexto" maxlength="300"
+            class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-4">
+        <label class="flex items-center gap-2 text-sm text-primary-dark">
+          <input type="checkbox" formControlName="requiereConfirmacion" class="accent-primary" /> Requiere confirmación
+        </label>
+        <label class="flex items-center gap-2 text-sm text-primary-dark">
+          <input type="checkbox" formControlName="activo" class="accent-primary" /> Activa
+        </label>
+
+        <button type="submit" [disabled]="formAccion.invalid || jsonInvalido || ocupado() || !puedeEditar()"
+          class="btn-hvc-primary ml-auto rounded px-4 py-2 text-sm disabled:opacity-50">
+          {{ accionEdit() ? 'Guardar acción' : 'Crear acción' }}
+        </button>
+      </div>
+    </form>
+  }
+</div>
