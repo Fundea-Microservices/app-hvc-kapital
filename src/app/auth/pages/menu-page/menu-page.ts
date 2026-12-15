@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination';
@@ -37,6 +37,39 @@ export default class MenuPageComponent {
 
   menusPrincipales = signal<IMenu[]>([]);
   submenus = signal<IMenu[]>([]);
+  /** Todos los menús (sin paginar) para el selector de menú padre. */
+  menusPadres = signal<IMenu[]>([]);
+
+  /**
+   * Opciones de menú padre: excluye el propio menú y sus descendientes (evita
+   * ciclos) y los inactivos, salvo el padre actual.
+   */
+  readonly menusPadresDisponibles = computed<IMenu[]>(() => {
+    const actual = this.menuEdit();
+    const todos = this.menusPadres();
+    const excluir = new Set<string>();
+
+    if (actual.id) {
+      excluir.add(actual.id);
+      let cambio = true;
+      while (cambio) {
+        cambio = false;
+        for (const menu of todos) {
+          const id = menu.id ?? '';
+          if (menu.parentMenuId && excluir.has(menu.parentMenuId) && !excluir.has(id)) {
+            excluir.add(id);
+            cambio = true;
+          }
+        }
+      }
+    }
+
+    return todos.filter(
+      (menu) =>
+        !excluir.has(menu.id ?? '') &&
+        (menu.activo || menu.id === (actual.parentMenuId ?? ''))
+    );
+  });
 
   // Tabs and filters
   activeTab = signal<'menus' | 'submenus'>('menus');
@@ -76,7 +109,21 @@ export default class MenuPageComponent {
   }
 
   async fetchData() {
-    await Promise.all([this.fetchMenusPage(), this.fetchSubmenusPage()]);
+    await Promise.all([
+      this.fetchMenusPage(),
+      this.fetchSubmenusPage(),
+      this.fetchMenusPadres(),
+    ]);
+  }
+
+  /** Lista completa de menús para el selector de menú padre (incluye submenús). */
+  private async fetchMenusPadres() {
+    const resp = await this.menuService.getMenus({
+      page: 1,
+      limit: 500,
+      all: true,
+    });
+    if (resp?.success) this.menusPadres.set(resp.data || []);
   }
 
   private normalize(t: string): string { return (t || '').toLowerCase(); }
@@ -195,6 +242,7 @@ export default class MenuPageComponent {
           this.submenus.update(subs => [nuevoMenu, ...subs]);
           this.paginationSubs.update(p => ({ ...p, totalItems: p.totalItems + 1 }));
         }
+        void this.fetchMenusPadres();
         this.closeModal();
         this.menuEdit.set({ ...emptyMenu });
         this.nuevoMenu.set(true);
@@ -232,6 +280,7 @@ export default class MenuPageComponent {
             subs.map(s => s.id === menuActualizado.id ? menuActualizado : s)
           );
         }
+        void this.fetchMenusPadres();
         this.closeModal();
       }
     } catch (error: any) {
@@ -256,6 +305,7 @@ export default class MenuPageComponent {
       const resp = await this.menuService.deleteMenu(menu.id || '');
       if (resp?.success) {
         if (menu.principal) await this.fetchMenusPage(); else await this.fetchSubmenusPage();
+        void this.fetchMenusPadres();
         this.closeModal();
         this.menuEdit.set({ ...emptyMenu });
         this.nuevoMenu.set(true);
