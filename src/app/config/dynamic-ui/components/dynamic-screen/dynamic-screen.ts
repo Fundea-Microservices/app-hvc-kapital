@@ -251,11 +251,11 @@ export class DynamicScreenComponent {
     this.despachar(boton);
   }
 
-  alAccionFila(evento: { boton: UiBoton; fila: UiFila }): void {
-    this.despachar(evento.boton, evento.fila);
+  alAccionFila(evento: { boton: UiBoton; fila: UiFila; cuerpo: UiCuerpo }): void {
+    this.despachar(evento.boton, evento.fila, evento.cuerpo);
   }
 
-  alAlternar(evento: { fila: UiFila; activo: boolean }): void {
+  alAlternar(evento: { fila: UiFila; activo: boolean; cuerpo: UiCuerpo }): void {
     const accion = this.accionAlternar();
     if (!accion) {
       this.toastr.info(
@@ -265,10 +265,10 @@ export class DynamicScreenComponent {
       return;
     }
 
-    void this.ejecutar(accion, evento.fila);
+    void this.ejecutar(accion, evento.fila, evento.cuerpo);
   }
 
-  private despachar(boton: UiBoton, fila?: UiFila): void {
+  private despachar(boton: UiBoton, fila?: UiFila, cuerpo?: UiCuerpo): void {
     const accion = this.accionesPorId().get(boton.accionId);
     if (!accion) {
       this.toastr.error(
@@ -286,7 +286,7 @@ export class DynamicScreenComponent {
     ];
 
     if (accion.ejecucion === 'CLIENTE' || delegadas.includes(accion.tipo)) {
-      this.accionDelegada.emit({ accion, fila, cuerpo: this.cuerpos()[0] });
+      this.accionDelegada.emit({ accion, fila, cuerpo: cuerpo ?? this.cuerpos()[0] });
       return;
     }
 
@@ -296,14 +296,18 @@ export class DynamicScreenComponent {
       if (!window.confirm(`${titulo}\n\n${texto}`)) return;
     }
 
-    void this.ejecutar(accion, fila);
+    void this.ejecutar(accion, fila, cuerpo);
   }
 
-  private async ejecutar(accion: UiAccion, fila?: UiFila): Promise<void> {
+  private async ejecutar(
+    accion: UiAccion,
+    fila?: UiFila,
+    cuerpo?: UiCuerpo
+  ): Promise<void> {
     const body = this.cuerpoAccion(accion, fila);
 
     try {
-      await this.uiService.ejecutarAccion(accion, fila, body);
+      await this.uiService.ejecutarAccion(accion, fila, body, cuerpo?.campoIdFila);
       this.toastr.success(
         accion.descripcion || 'Acción ejecutada correctamente',
         'Éxito'
@@ -314,7 +318,7 @@ export class DynamicScreenComponent {
         endpoint: this.uiService.rutaRelativaAccion(accion),
         metodoHttp: accion.metodoHttp || 'POST',
         body,
-        params: this.paramsAccion(accion, fila),
+        params: this.paramsAccion(accion, fila, cuerpo),
         onSuccess: () => void this.recargarCuerpos(),
       });
 
@@ -345,11 +349,13 @@ export class DynamicScreenComponent {
 
   private paramsAccion(
     accion: UiAccion,
-    fila?: UiFila
+    fila?: UiFila,
+    cuerpo?: UiCuerpo
   ): Record<string, string> | undefined {
     if (!accion.endpoint?.includes(':id') || !fila) return undefined;
 
-    const id = fila['id'];
+    const campo = (cuerpo?.campoIdFila || '').trim() || 'id';
+    const id = fila[campo];
     return id ? { id: String(id) } : undefined;
   }
 

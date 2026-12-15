@@ -158,9 +158,12 @@ export class DynamicUiService extends HttpService {
         return null;
       }
 
-      const filas = Array.isArray(resp.body.data)
-        ? (resp.body.data as UiFila[])
-        : [];
+      // El backend no admite un parámetro de orden en los endpoints de datos
+      // (whitelist estricta de query params): se ordena en cliente.
+      const filas = this.ordenarFilas(
+        this.normalizarFilas(resp.body.data),
+        cuerpo.ordenPorDefecto
+      );
 
       const total = Number(
         this.leerCampo(
@@ -174,6 +177,44 @@ export class DynamicUiService extends HttpService {
     } catch (error: any) {
       this.mostrarError(error, 'No se pudieron obtener los datos de la tabla');
       return null;
+    }
+  }
+
+  /**
+   * Lee una muestra (una fila) de un endpoint declarado por un cuerpo TABLA.
+   *
+   * La usa el constructor para autodescubrir columnas. Solo consulta `GET`:
+   * un endpoint de escritura no debe ejecutarse desde el asistente.
+   */
+  async muestrearEndpoint(endpoint: string, metodo = 'GET'): Promise<UiFila[]> {
+    const ruta = this.normalizarUrl(endpoint);
+    if (!ruta || ruta === '/') return [];
+
+    if ((metodo || 'GET').toUpperCase() !== 'GET') {
+      this.toastr.warning(
+        'La detección de columnas solo consulta endpoints GET.',
+        'Detección no disponible'
+      );
+      return [];
+    }
+
+    try {
+      const resp = await firstValueFrom(
+        this.get<ApiResponse<unknown>>(ruta, { page: 1, limit: 1 })
+      );
+
+      if (!resp.body?.success) {
+        this.toastr.error(
+          resp.body?.message || 'El endpoint no devolvió datos.',
+          'Error'
+        );
+        return [];
+      }
+
+      return this.normalizarFilas(resp.body.data);
+    } catch (error: any) {
+      this.mostrarError(error, 'No se pudo consultar el endpoint para detectar columnas');
+      return [];
     }
   }
 
@@ -214,11 +255,9 @@ export class DynamicUiService extends HttpService {
       if (!resp.body?.success) return [];
 
       const datos = resp.body.data;
-      const lista = Array.isArray(datos)
-        ? datos
-        : Array.isArray((datos as { opciones?: unknown })?.opciones)
-          ? ((datos as { opciones: unknown[] }).opciones as unknown[])
-          : [];
+      const lista = Array.isArray((datos as { opciones?: unknown })?.opciones)
+        ? ((datos as { opciones: unknown[] }).opciones as unknown[])
+        : this.normalizarFilas(datos);
 
       const campoValor = filtro.fuenteValorCampo || 'id';
       const campoTexto = filtro.fuenteTextoCampo || 'nombre';
@@ -270,9 +309,10 @@ export class DynamicUiService extends HttpService {
   async ejecutarAccion(
     accion: UiAccion,
     fila?: UiFila,
-    bodyOverride?: unknown
+    bodyOverride?: unknown,
+    campoIdFila?: string | null
   ): Promise<unknown> {
-    const ruta = this.rutaAccion(accion, fila);
+    const ruta = this.rutaAccion(accion, fila, campoIdFila);
     if (!ruta) {
       throw new Error(
         `La acción "${accion.codigo}" no declara endpoint ejecutable.`
@@ -310,14 +350,17 @@ export class DynamicUiService extends HttpService {
       .replace(/^\//, '');
   }
 
-  private rutaAccion(accion: UiAccion, fila?: UiFila): string | null {
+  private rutaAccion(
+    accion: UiAccion,
+    fila?: UiFila,
+    campoIdFila?: string | null
+  ): string | null {
     if (!accion.endpoint) return null;
 
     let ruta = this.normalizarUrl(accion.endpoint);
     if (ruta.includes(':id')) {
-      const id = fila
-        ? String(this.leerCampo(fila, 'id', ''))
-        : '';
+      const campo = (campoIdFila || '').trim() || 'id';
+      const id = fila ? String(this.leerCampo(fila, campo, '')) : '';
       ruta = ruta.replace(':id', encodeURIComponent(id));
     }
     return ruta;
@@ -340,6 +383,57 @@ export class DynamicUiService extends HttpService {
     }
 
     return ruta.startsWith('/') ? ruta : `/${ruta}`;
+  }
+
+  /**
+   * Ordena las filas en cliente según `cuerpo.ordenPorDefecto` (`campo:asc|desc`).
+   *
+   * No se envía como query param porque los endpoints de datos validan sus
+   * parámetros con whitelist y rechazarían cualquier propiedad extra.
+   */
+  private ordenarFilas(filas: UiFila[], ordenPorDefecto: string | null): UiFila[] {
+    const texto = (ordenPorDefecto || '').trim();
+    if (!texto) return filas;
+
+    const [campo, direccion] = texto.split(':');
+    if (!campo) return filas;
+
+    const factor = (direccion || 'asc').toLowerCase() === 'desc' ? -1 : 1;
+
+    return [...filas].sort((a, b) => {
+      const va = this.leerCampo(a, campo, null);
+      const vb = this.leerCampo(b, campo, null);
+
+      if (va === vb) return 0;
+      if (va === null || va === undefined) return 1;
+      if (vb === null || vb === undefined) return -1;
+
+      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * factor;
+
+      return (
+        String(va).localeCompare(String(vb), 'es', { numeric: true, sensitivity: 'base' }) *
+        factor
+      );
+    });
+  }
+
+  /**
+   * Normaliza `data` a un arreglo de filas.
+   *
+   * El contrato devuelve `data` como arreglo; se toleran además los envoltorios
+   * `data.data`, `data.rows` y `data.items` para no romper la tabla.
+   */
+  private normalizarFilas(datos: unknown): UiFila[] {
+    if (Array.isArray(datos)) return datos as UiFila[];
+
+    if (datos && typeof datos === 'object') {
+      for (const clave of ['data', 'rows', 'items']) {
+        const anidado = (datos as Record<string, unknown>)[clave];
+        if (Array.isArray(anidado)) return anidado as UiFila[];
+      }
+    }
+
+    return [];
   }
 
   /** Lee una ruta `a.b.c` en un objeto. */

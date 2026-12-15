@@ -12,7 +12,7 @@
             [disabled]="!habilitado(filtro) || cargandoDe(filtro)"
             (change)="alCambiar(filtro, $any($event.target).value)"
             class="px-3 py-2 text-sm rounded border border-primary-light bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
-            <option value="">{{ cargandoDe(filtro) ? 'Cargando...' : filtro.etiqueta }}</option>
+            <option value="">{{ cargandoDe(filtro) ? 'Cargando...' : textoVacio(filtro) }}</option>
             @for (opcion of opcionesDe(filtro); track opcion.valor) {
               <option [value]="opcion.valor" [selected]="opcion.valor === valorDe(filtro)">
                 {{ opcion.texto }}

@@ -263,23 +263,48 @@
           </select>
         </div>
 
-        <div>
+        <!-- Ícono: escribir o elegir uno registrado en UI-Iconos -->
+        <div class="md:col-span-2">
           <label class="mb-1 block text-xs font-semibold text-primary-dark" for="wizard-pantalla-icono">Ícono</label>
-          <select id="wizard-pantalla-icono" [(ngModel)]="draft.pantalla.iconoOverride"
-            (ngModelChange)="tocar()"
-            class="w-full rounded border border-primary-light px-3 py-2 text-sm">
-            <option [ngValue]="null">Heredar del menú</option>
+          <div class="flex items-center gap-2">
+            <input id="wizard-pantalla-icono" list="wizard-pantalla-iconos" maxlength="80"
+              [ngModel]="draft.pantalla.iconoOverride ?? ''"
+              (ngModelChange)="alCambiarIconoPantalla($event)"
+              placeholder="Heredar del menú ({{ draft.menu.icono || 'layout-dashboard' }})"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+            <span class="flex h-[38px] w-11 shrink-0 items-center justify-center rounded border border-dashed border-primary-light bg-white">
+              <app-custom-icon [name]="iconoPantallaPrevio()" [size]="22" [color]="colorMenuPrevio()"></app-custom-icon>
+            </span>
+          </div>
+          <datalist id="wizard-pantalla-iconos">
             @for (icono of iconosDisponibles(); track icono.nombre) {
-              <option [ngValue]="icono.nombre">{{ icono.nombre }}</option>
+              <option [value]="icono.nombre"></option>
             }
-          </select>
+          </datalist>
+          <p class="mt-1 text-[11px] text-primary-light">
+            Vacío = hereda el ícono del menú. Escriba el nombre Lucide o elíjalo de los registrados.
+          </p>
+          @if (!iconoPantallaRegistrado()) {
+            <p class="mt-1 text-[11px] text-danger">
+              El ícono «{{ draft.pantalla.iconoOverride }}» no está registrado o está inactivo. Regístrelo en
+              Herramientas → Íconos para que el backend lo acepte.
+            </p>
+          }
         </div>
 
+        <!-- Orden: solo lectura, lo asigna el último orden del mismo menú -->
         <div>
-          <label class="mb-1 block text-xs font-semibold text-primary-dark" for="wizard-pantalla-orden">Orden</label>
-          <input id="wizard-pantalla-orden" type="number" min="0" [(ngModel)]="draft.pantalla.orden"
-            (ngModelChange)="tocar()"
-            class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          <span class="mb-1 block text-xs font-semibold text-primary-dark">Orden</span>
+          <p class="flex h-[38px] items-center rounded border border-primary-light bg-hover px-3 text-sm text-primary-dark">
+            {{ ordenPantallaMostrado() }}
+          </p>
+          <p class="mt-1 text-[11px] text-primary-light">
+            @if (esEdicion) {
+              Orden actual de la pantalla.
+            } @else {
+              Se asigna después de la última pantalla del mismo menú.
+            }
+          </p>
         </div>
 
         @if (draft.pantalla.tipo === 'ESPECIAL') {
@@ -384,16 +409,28 @@
 
             <div>
               <label class="mb-1 block text-xs font-semibold text-primary-dark">Orden</label>
-              <input type="number" min="0" [(ngModel)]="cuerpo.orden" (ngModelChange)="tocar()"
+              <input type="number" min="1" [ngModel]="cuerpo.orden"
+                (ngModelChange)="cambiarOrden(cuerpo, $event)"
                 class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
             </div>
 
             @if (cuerpo.tipo === 'TABLA') {
               <div class="md:col-span-2">
                 <label class="mb-1 block text-xs font-semibold text-primary-dark">Endpoint de datos *</label>
-                <input maxlength="300" [(ngModel)]="cuerpo.endpointDatos" (ngModelChange)="tocar()"
-                  placeholder="/catalogos"
-                  class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+                <div class="flex gap-2">
+                  <input maxlength="300" [(ngModel)]="cuerpo.endpointDatos" (ngModelChange)="tocar()"
+                    (blur)="detectarColumnasSiVacio(cuerpo)"
+                    placeholder="/catalogos"
+                    class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+                  <button type="button" (click)="detectarColumnas(cuerpo)"
+                    [disabled]="detectandoColumnas(cuerpo)"
+                    class="shrink-0 rounded border border-primary-light bg-white px-2 py-1.5 text-xs text-primary hover:bg-hover disabled:opacity-50">
+                    {{ detectandoColumnas(cuerpo) ? 'Detectando…' : 'Detectar columnas' }}
+                  </button>
+                </div>
+                <p class="mt-1 text-[11px] text-primary-light">
+                  Al salir del campo se consultan los datos y se generan las columnas automáticamente.
+                </p>
               </div>
 
               <div>
@@ -408,9 +445,23 @@
 
               <div>
                 <label class="mb-1 block text-xs font-semibold text-primary-dark">Campo id de fila</label>
-                <input maxlength="80" [(ngModel)]="cuerpo.campoIdFila" (ngModelChange)="tocar()"
-                  placeholder="id"
-                  class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+                @if (camposDeCuerpo(cuerpo).length > 0) {
+                  <select [ngModel]="cuerpo.campoIdFila"
+                    (ngModelChange)="cambiarCampoIdFila(cuerpo, $event)"
+                    class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+                    <option value="">id (por defecto)</option>
+                    @for (campo of camposDeCuerpo(cuerpo); track campo) {
+                      <option [ngValue]="campo">{{ campo }}</option>
+                    }
+                  </select>
+                } @else {
+                  <input maxlength="80" [(ngModel)]="cuerpo.campoIdFila" (ngModelChange)="tocar()"
+                    placeholder="id"
+                    class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+                }
+                <p class="mt-1 text-[11px] text-primary-light">
+                  Se usa para resolver <code>:id</code> en las acciones de fila.
+                </p>
               </div>
 
               <div>
@@ -418,6 +469,41 @@
                 <input maxlength="80" [(ngModel)]="cuerpo.campoTotal" (ngModelChange)="tocar()"
                   placeholder="metadata.total"
                   class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+              </div>
+
+              <div class="md:col-span-2 lg:col-span-4">
+                <label class="mb-1 block text-xs font-semibold text-primary-dark">Orden por defecto</label>
+                <div class="flex flex-wrap items-center gap-2">
+                  <select [ngModel]="campoOrdenPorDefecto(cuerpo)"
+                    (ngModelChange)="cambiarCampoOrden(cuerpo, $event)"
+                    class="w-full rounded border border-primary-light px-3 py-2 text-sm md:w-64">
+                    <option value="">Sin orden</option>
+                    @for (campo of camposDeCuerpo(cuerpo); track campo) {
+                      <option [ngValue]="campo">{{ campo }}</option>
+                    }
+                    @if (campoOrdenPorDefecto(cuerpo) && !camposDeCuerpo(cuerpo).includes(campoOrdenPorDefecto(cuerpo))) {
+                      <option [ngValue]="campoOrdenPorDefecto(cuerpo)">{{ campoOrdenPorDefecto(cuerpo) }}</option>
+                    }
+                  </select>
+
+                  <button type="button" (click)="alternarDireccionOrden(cuerpo)"
+                    [disabled]="!campoOrdenPorDefecto(cuerpo)"
+                    [attr.aria-label]="'Dirección del orden: ' + direccionOrdenPorDefecto(cuerpo)"
+                    class="inline-flex items-center gap-2 rounded border border-primary-light bg-white px-2 py-1.5 text-xs text-primary-dark hover:bg-hover disabled:opacity-50">
+                    <span class="relative inline-flex h-4 w-8 items-center rounded-full transition-colors"
+                      [class.bg-primary]="direccionOrdenPorDefecto(cuerpo) === 'desc'"
+                      [class.bg-primary-light]="direccionOrdenPorDefecto(cuerpo) !== 'desc'">
+                      <span class="absolute size-3 rounded-full bg-white transition-all"
+                        [class.left-0.5]="direccionOrdenPorDefecto(cuerpo) !== 'desc'"
+                        [class.left-4]="direccionOrdenPorDefecto(cuerpo) === 'desc'"></span>
+                    </span>
+                    {{ direccionOrdenPorDefecto(cuerpo) === 'desc' ? 'DESC' : 'ASC' }}
+                  </button>
+
+                  <span class="text-[11px] text-primary-light">
+                    Ordena la tabla al pedir filas (<code>{{ cuerpo.ordenPorDefecto || 'campo:asc' }}</code>).
+                  </span>
+                </div>
               </div>
             } @else {
               <div class="md:col-span-2">
@@ -460,96 +546,64 @@
             </label>
           </div>
 
+          @if (avisoColumnas(cuerpo)) {
+            <p class="rounded border border-primary-light/60 bg-hover px-2 py-1.5 text-[11px] text-primary-dark">
+              {{ avisoColumnas(cuerpo) }}
+            </p>
+          }
+
           <div class="rounded border border-primary-light/60">
-            <div class="flex items-center justify-between gap-2 border-b border-primary-light/60 bg-hover px-2 py-1.5">
-              <p class="text-xs font-bold uppercase tracking-wide text-primary-dark">Columnas</p>
-              <button type="button" (click)="agregarColumna(cuerpo)"
-                class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary hover:bg-hover">
-                + Columna
-              </button>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-primary-light/60 bg-hover px-2 py-1.5">
+              <p class="text-xs font-bold uppercase tracking-wide text-primary-dark">
+                Columnas ({{ cuerpo.columnas.length }})
+              </p>
+              <div class="flex gap-2">
+                <button type="button" (click)="detectarColumnas(cuerpo)"
+                  [disabled]="detectandoColumnas(cuerpo)"
+                  class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary-dark hover:bg-hover disabled:opacity-50">
+                  {{ detectandoColumnas(cuerpo) ? 'Detectando…' : 'Detectar' }}
+                </button>
+                <button type="button" (click)="agregarColumna(cuerpo)"
+                  class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary hover:bg-hover">
+                  + Columna
+                </button>
+              </div>
             </div>
 
             @if (cuerpo.columnas.length === 0) {
-              <p class="p-2 text-xs text-primary-light">Sin columnas.</p>
+              <p class="p-2 text-xs text-primary-light">
+                Sin columnas. Defina el endpoint y pulse “Detectar” o agregue una manualmente.
+              </p>
             }
 
             @for (columna of cuerpo.columnas; track columna.clave; let j = $index) {
-              <div class="grid gap-2 border-b border-primary-light/40 p-2 last:border-b-0 md:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Código *</label>
-                  <input maxlength="80" [(ngModel)]="columna.codigo" (ngModelChange)="tocar()"
-                    placeholder="NOMBRE"
-                    class="w-full rounded border border-primary-light px-2 py-1.5 text-xs uppercase" />
-                </div>
-
-                <div>
-                  <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Etiqueta *</label>
-                  <input maxlength="120" [(ngModel)]="columna.etiqueta" (ngModelChange)="tocar()"
-                    placeholder="Nombre"
-                    class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-                </div>
-
-                <div>
-                  <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Origen</label>
-                  <select [(ngModel)]="columna.origen" (ngModelChange)="tocar()"
-                    class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                    @for (origen of origenes; track origen) {
-                      <option [ngValue]="origen">{{ origen }}</option>
-                    }
-                  </select>
-                </div>
-
-                <div>
-                  <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Tipo de dato</label>
-                  <select [(ngModel)]="columna.tipoDato" (ngModelChange)="tocar()"
-                    class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                    @for (tipo of tiposDato; track tipo) {
-                      <option [ngValue]="tipo">{{ tipo }}</option>
-                    }
-                  </select>
-                </div>
-
-                @if (columna.origen === 'CAMPO') {
-                  <div>
-                    <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Campo *</label>
-                    <input maxlength="100" [(ngModel)]="columna.campoCodigo" (ngModelChange)="tocar()"
-                      placeholder="nombre"
-                      class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-                  </div>
+              <div class="flex flex-wrap items-center gap-2 border-b border-primary-light/40 px-2 py-1.5 last:border-b-0">
+                <span class="w-6 shrink-0 text-center text-[11px] text-primary-light">{{ columna.orden }}</span>
+                <span class="min-w-[110px] flex-1 truncate text-xs font-semibold text-primary-dark">
+                  {{ columna.codigo || '(sin código)' }}
+                </span>
+                <span class="min-w-[110px] flex-1 truncate text-xs text-primary-dark">
+                  {{ columna.etiqueta || '(sin etiqueta)' }}
+                </span>
+                <span class="rounded bg-hover px-1.5 py-0.5 text-[10px] uppercase text-primary-dark">
+                  {{ columna.origen }}
+                </span>
+                <span class="text-[11px] text-primary-light">{{ columna.tipoDato }}</span>
+                @if (!columna.visible) {
+                  <span class="text-[10px] font-semibold text-danger">oculta</span>
                 }
-
-                @if (columna.origen === 'LOOKUP') {
-                  <div>
-                    <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Lookup</label>
-                    <input maxlength="160" [(ngModel)]="columna.lookupRef" (ngModelChange)="tocar()"
-                      class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-                  </div>
-                }
-
-                <div>
-                  <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Alineación</label>
-                  <select [(ngModel)]="columna.alineacion" (ngModelChange)="tocar()"
-                    class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                    @for (alineacion of alineaciones; track alineacion) {
-                      <option [ngValue]="alineacion">{{ alineacion }}</option>
-                    }
-                  </select>
-                </div>
-
-                <div>
-                  <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Orden</label>
-                  <input type="number" min="0" [(ngModel)]="columna.orden" (ngModelChange)="tocar()"
-                    class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-                </div>
-
-                <div class="flex items-end justify-between gap-2 md:col-span-2 lg:col-span-4">
-                  <label class="flex items-center gap-2 text-xs text-primary-dark">
-                    <input type="checkbox" [(ngModel)]="columna.visible" (ngModelChange)="tocar()" />
-                    Visible
-                  </label>
+                <div class="ml-auto flex gap-1">
+                  <button type="button" (click)="abrirColumna(cuerpo, columna, 'ver')"
+                    class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary-dark hover:bg-hover">
+                    Ver
+                  </button>
+                  <button type="button" (click)="abrirColumna(cuerpo, columna, 'editar')"
+                    class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary hover:bg-hover">
+                    Editar
+                  </button>
                   <button type="button" (click)="quitarColumna(cuerpo, j)"
                     class="rounded border border-danger/40 px-2 py-1 text-xs text-danger hover:bg-danger/10">
-                    Quitar columna
+                    Quitar
                   </button>
                 </div>
               </div>
@@ -584,7 +638,7 @@
 
       <div class="rounded border border-primary-light/60">
         <p class="border-b border-primary-light/60 bg-hover px-2 py-1.5 text-xs font-bold uppercase tracking-wide text-primary-dark">
-          Acciones nuevas
+          Acciones nuevas ({{ draft.acciones.length }})
         </p>
 
         @if (draft.acciones.length === 0) {
@@ -594,69 +648,29 @@
         }
 
         @for (accion of draft.acciones; track accion.clave; let i = $index) {
-          <div class="grid gap-2 border-b border-primary-light/40 p-2 last:border-b-0 md:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Código *</label>
-              <input maxlength="80" [(ngModel)]="accion.codigo" (ngModelChange)="tocar()"
-                placeholder="CAT_CREAR"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs uppercase" />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Tipo</label>
-              <select [(ngModel)]="accion.tipo" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                @for (tipo of tiposAccion; track tipo) {
-                  <option [ngValue]="tipo">{{ tipo }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Ejecución</label>
-              <select [(ngModel)]="accion.ejecucion" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                <option value="CLIENTE">CLIENTE</option>
-                <option value="SERVIDOR">SERVIDOR</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Descripción</label>
-              <input maxlength="300" [(ngModel)]="accion.descripcion" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-            </div>
-
-            @if (accion.ejecucion === 'CLIENTE') {
-              <div class="md:col-span-2">
-                <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Manejador *</label>
-                <input maxlength="120" [(ngModel)]="accion.manejadorCodigo" (ngModelChange)="tocar()"
-                  placeholder="MODAL_CATALOGO"
-                  class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-              </div>
-            } @else {
-              <div class="md:col-span-2">
-                <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Endpoint</label>
-                <input maxlength="300" [(ngModel)]="accion.endpoint" (ngModelChange)="tocar()"
-                  class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-              </div>
-
-              <div>
-                <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Método</label>
-                <select [(ngModel)]="accion.metodoHttp" (ngModelChange)="tocar()"
-                  class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                  <option value="">—</option>
-                  @for (metodo of metodos; track metodo) {
-                    <option [ngValue]="metodo">{{ metodo }}</option>
-                  }
-                </select>
-              </div>
-            }
-
-            <div class="flex items-end justify-end md:col-span-2 lg:col-span-4">
+          <div class="flex flex-wrap items-center gap-2 border-b border-primary-light/40 px-2 py-1.5 last:border-b-0">
+            <span class="min-w-[130px] flex-1 truncate text-xs font-semibold text-primary-dark">
+              {{ accion.codigo || '(sin código)' }}
+            </span>
+            <span class="rounded bg-hover px-1.5 py-0.5 text-[10px] uppercase text-primary-dark">
+              {{ accion.tipo }}
+            </span>
+            <span class="text-[11px] text-primary-light">{{ accion.ejecucion }}</span>
+            <span class="min-w-[120px] flex-1 truncate text-[11px] text-primary-light">
+              {{ accion.descripcion || '—' }}
+            </span>
+            <div class="ml-auto flex gap-1">
+              <button type="button" (click)="abrirAccion(accion, 'ver')"
+                class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary-dark hover:bg-hover">
+                Ver
+              </button>
+              <button type="button" (click)="abrirAccion(accion, 'editar')"
+                class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary hover:bg-hover">
+                Editar
+              </button>
               <button type="button" (click)="quitarAccion(i)"
                 class="rounded border border-danger/40 px-2 py-1 text-xs text-danger hover:bg-danger/10">
-                Quitar acción
+                Quitar
               </button>
             </div>
           </div>
@@ -665,7 +679,7 @@
 
       <div class="rounded border border-primary-light/60">
         <p class="border-b border-primary-light/60 bg-hover px-2 py-1.5 text-xs font-bold uppercase tracking-wide text-primary-dark">
-          Botones
+          Botones ({{ draft.botones.length }})
         </p>
 
         @if (draft.botones.length === 0) {
@@ -673,100 +687,36 @@
         }
 
         @for (boton of draft.botones; track boton.clave; let i = $index) {
-          <div class="grid gap-2 border-b border-primary-light/40 p-2 last:border-b-0 md:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Código *</label>
-              <input maxlength="80" [(ngModel)]="boton.codigo" (ngModelChange)="tocar()"
-                placeholder="CAT_NUEVO"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs uppercase" />
-            </div>
-
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Etiqueta *</label>
-              <input maxlength="120" [(ngModel)]="boton.etiqueta" (ngModelChange)="tocar()"
-                placeholder="Nuevo catálogo"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-            </div>
-
-            <div class="md:col-span-2">
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Acción *</label>
-              <select [ngModel]="valorAccion(boton)" (ngModelChange)="asignarAccion(boton, $event)"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                <option value="">Seleccione una acción…</option>
-                @for (accion of accionesSeleccionables; track accion.valor) {
-                  <option [ngValue]="accion.valor">{{ accion.etiqueta }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Ícono</label>
-              <select [(ngModel)]="boton.icono" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                <option value="">Sin ícono</option>
-                @for (icono of iconosDisponibles(); track icono.nombre) {
-                  <option [ngValue]="icono.nombre">{{ icono.nombre }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Variante</label>
-              <select [(ngModel)]="boton.variante" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                @for (variante of variantes; track variante) {
-                  <option [ngValue]="variante">{{ variante }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Ámbito</label>
-              <select [(ngModel)]="boton.ambito" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                @for (ambito of ambitos; track ambito) {
-                  <option [ngValue]="ambito">{{ ambito }}</option>
-                }
-              </select>
-            </div>
-
-            <div>
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Orden</label>
-              <input type="number" min="0" [(ngModel)]="boton.orden" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-            </div>
-
-            <div class="md:col-span-2">
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Permiso</label>
-              <select [(ngModel)]="boton.permisoId" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs">
-                <option [ngValue]="null">Sin permiso</option>
-                @for (permiso of permisosDisponibles(); track permiso.id) {
-                  <option [ngValue]="permiso.id">{{ permiso.codigo }}</option>
-                }
-              </select>
-            </div>
-
-            <div class="md:col-span-2">
-              <label class="mb-1 block text-[11px] font-semibold text-primary-dark">Tooltip</label>
-              <input maxlength="200" [(ngModel)]="boton.tooltip" (ngModelChange)="tocar()"
-                class="w-full rounded border border-primary-light px-2 py-1.5 text-xs" />
-            </div>
-
-            <div class="flex items-end justify-between gap-2 md:col-span-2 lg:col-span-4">
-              <div class="flex flex-wrap gap-x-4 gap-y-1">
-                <label class="flex items-center gap-2 text-xs text-primary-dark">
-                  <input type="checkbox" [(ngModel)]="boton.visible" (ngModelChange)="tocar()" />
-                  Visible
-                </label>
-                <label class="flex items-center gap-2 text-xs text-primary-dark">
-                  <input type="checkbox" [(ngModel)]="boton.soloEscritorio" (ngModelChange)="tocar()" />
-                  Solo escritorio
-                </label>
-              </div>
+          <div class="flex flex-wrap items-center gap-2 border-b border-primary-light/40 px-2 py-1.5 last:border-b-0">
+            <span class="flex size-6 shrink-0 items-center justify-center rounded border border-primary-light/60 bg-white">
+              <app-custom-icon [name]="iconoBotonPrevio(boton)" [size]="14"></app-custom-icon>
+            </span>
+            <span class="min-w-[110px] flex-1 truncate text-xs font-semibold text-primary-dark">
+              {{ boton.codigo || '(sin código)' }}
+            </span>
+            <span class="min-w-[110px] flex-1 truncate text-xs text-primary-dark">
+              {{ boton.etiqueta || '(sin etiqueta)' }}
+            </span>
+            <span class="rounded bg-hover px-1.5 py-0.5 text-[10px] uppercase text-primary-dark">
+              {{ boton.ambito }}
+            </span>
+            <span class="text-[11px] text-primary-light">{{ boton.variante }}</span>
+            <span class="text-[11px] text-primary-light">#{{ boton.orden }}</span>
+            @if (!boton.visible) {
+              <span class="text-[10px] font-semibold text-danger">oculto</span>
+            }
+            <div class="ml-auto flex gap-1">
+              <button type="button" (click)="abrirBoton(boton, 'ver')"
+                class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary-dark hover:bg-hover">
+                Ver
+              </button>
+              <button type="button" (click)="abrirBoton(boton, 'editar')"
+                class="rounded border border-primary-light bg-white px-2 py-1 text-xs text-primary hover:bg-hover">
+                Editar
+              </button>
               <button type="button" (click)="quitarBoton(i)"
                 class="rounded border border-danger/40 px-2 py-1 text-xs text-danger hover:bg-danger/10">
-                Quitar botón
+                Quitar
               </button>
             </div>
           </div>
@@ -860,17 +810,28 @@
             </div>
 
             <div>
-              <label class="mb-1 block text-xs font-semibold text-primary-dark">
-                Referencia de fuente
-                @if (filtro.fuenteTipo === 'CATALOGO' || filtro.fuenteTipo === 'ENDPOINT' || filtro.fuenteTipo === 'DEPENDIENTE') { * }
+              <label class="mb-1 flex items-center gap-1 text-xs font-semibold text-primary-dark">
+                <span>
+                  Referencia de fuente
+                  @if (!fuenteRefOpcional(filtro)) { * }
+                </span>
+                <app-info-tooltip [texto]="textoFuenteFiltro(filtro)"
+                  [titulo]="filtro.fuenteTipo"></app-info-tooltip>
               </label>
               <input maxlength="160" [(ngModel)]="filtro.fuenteRef" (ngModelChange)="tocar()"
+                [attr.placeholder]="fuenteRefPlaceholder(filtro)"
                 class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+              @if (fuenteRefOpcional(filtro)) {
+                <p class="mt-1 text-[11px] text-primary-light">
+                  Vacío = {{ fuenteRefPlaceholder(filtro) }}.
+                </p>
+              }
             </div>
 
             <div>
               <label class="mb-1 block text-xs font-semibold text-primary-dark">Orden</label>
-              <input type="number" min="0" [(ngModel)]="filtro.orden" (ngModelChange)="tocar()"
+              <input type="number" min="1" [ngModel]="filtro.orden"
+                (ngModelChange)="cambiarOrden(filtro, $event)"
                 class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
             </div>
 
@@ -916,6 +877,392 @@
       }
     </section>
   }
+
+  <!-- ── Modal de columna (Ver / Editar) ──────────────────────────────── -->
+  <app-modal-generico [abierto]="!!columnaModal()"
+    [titulo]="columnaModal()?.modo === 'ver' ? 'Columna' : 'Editar columna'"
+    [subtitulo]="columnaModal()?.columna?.etiqueta || columnaModal()?.columna?.codigo || ''"
+    ancho="lg" (cerrar)="cerrarColumna()">
+    @if (columnaModal(); as estado) {
+      @if (estado.modo === 'ver') {
+        <dl class="grid gap-2 sm:grid-cols-2">
+          @for (dato of resumenColumna(estado.columna); track dato.etiqueta) {
+            <div class="rounded border border-primary-light/60 px-2 py-1.5">
+              <dt class="text-[10px] font-semibold uppercase tracking-wide text-primary-light">{{ dato.etiqueta }}</dt>
+              <dd class="text-xs text-primary-dark">{{ dato.valor }}</dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <div class="grid gap-3 md:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Código *</label>
+            <input maxlength="80" [(ngModel)]="estado.columna.codigo" (ngModelChange)="tocar()"
+              placeholder="NOMBRE"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm uppercase" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Etiqueta *</label>
+            <input maxlength="120" [(ngModel)]="estado.columna.etiqueta" (ngModelChange)="tocar()"
+              placeholder="Nombre"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Origen</label>
+            <select [(ngModel)]="estado.columna.origen" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              @for (origen of origenes; track origen) {
+                <option [ngValue]="origen">{{ origen }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Tipo de dato</label>
+            <select [ngModel]="estado.columna.tipoDato"
+              (ngModelChange)="alCambiarTipoDato(estado.columna, $event)"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              @for (tipo of tiposDato; track tipo) {
+                <option [ngValue]="tipo">{{ tipo }}</option>
+              }
+            </select>
+          </div>
+
+          @if (estado.columna.origen === 'CAMPO') {
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-primary-dark">Campo *</label>
+              <input maxlength="100" list="wizard-columna-campos"
+                [(ngModel)]="estado.columna.campoCodigo" (ngModelChange)="tocar()"
+                placeholder="nombre"
+                class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+              <datalist id="wizard-columna-campos">
+                @for (campo of camposDeCuerpo(estado.cuerpo); track campo) {
+                  <option [value]="campo"></option>
+                }
+              </datalist>
+            </div>
+          }
+
+          @if (estado.columna.origen === 'LOOKUP') {
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-primary-dark">Lookup</label>
+              <input maxlength="160" [(ngModel)]="estado.columna.lookupRef" (ngModelChange)="tocar()"
+                placeholder="CATALOGOS.nombre"
+                class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+              <p class="mt-1 text-[11px] text-primary-light">
+                Formato <code>CATALOGO.campo</code>; se resuelve con el bloque <code>lookups</code> de la respuesta.
+              </p>
+            </div>
+          }
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Alineación</label>
+            <select [(ngModel)]="estado.columna.alineacion" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              @for (alineacion of alineaciones; track alineacion) {
+                <option [ngValue]="alineacion">{{ alineacion }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Ancho (px)</label>
+            <input type="number" min="0" [(ngModel)]="estado.columna.anchoPx" (ngModelChange)="tocar()"
+              placeholder="Automático"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Orden</label>
+            <input type="number" min="1" [ngModel]="estado.columna.orden"
+              (ngModelChange)="cambiarOrden(estado.columna, $event)"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Permiso</label>
+            <select [(ngModel)]="estado.columna.permisoId" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              <option [ngValue]="null">Sin permiso</option>
+              @for (permiso of permisosDisponibles(); track permiso.id) {
+                <option [ngValue]="permiso.id">{{ permiso.codigo }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="flex items-center gap-5 md:col-span-2">
+            <label class="flex items-center gap-2 text-sm text-primary-dark">
+              <input type="checkbox" [(ngModel)]="estado.columna.visible" (ngModelChange)="tocar()" />
+              Visible
+            </label>
+            <label class="flex items-center gap-2 text-sm text-primary-dark">
+              <input type="checkbox" [(ngModel)]="estado.columna.activo" (ngModelChange)="tocar()" />
+              Activo
+            </label>
+          </div>
+        </div>
+      }
+
+      <div class="mt-4 flex justify-end gap-2">
+        @if (estado.modo === 'ver') {
+          <button type="button" (click)="abrirColumna(estado.cuerpo, estado.columna, 'editar')"
+            class="rounded border border-primary-light bg-white px-3 py-2 text-sm text-primary hover:bg-hover">
+            Editar
+          </button>
+        }
+        <button type="button" (click)="cerrarColumna()"
+          class="btn-hvc-primary rounded px-4 py-2 text-sm">
+          Listo
+        </button>
+      </div>
+    }
+  </app-modal-generico>
+
+  <!-- ── Modal de acción (Ver / Editar) ────────────────────────────────── -->
+  <app-modal-generico [abierto]="!!accionModal()"
+    [titulo]="accionModal()?.modo === 'ver' ? 'Acción' : 'Editar acción'"
+    [subtitulo]="accionModal()?.accion?.codigo || ''"
+    ancho="lg" (cerrar)="cerrarAccion()">
+    @if (accionModal(); as estado) {
+      @if (estado.modo === 'ver') {
+        <dl class="grid gap-2 sm:grid-cols-2">
+          @for (dato of resumenAccion(estado.accion); track dato.etiqueta) {
+            <div class="rounded border border-primary-light/60 px-2 py-1.5">
+              <dt class="text-[10px] font-semibold uppercase tracking-wide text-primary-light">{{ dato.etiqueta }}</dt>
+              <dd class="text-xs text-primary-dark">{{ dato.valor }}</dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <div class="grid gap-3 md:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Código *</label>
+            <input maxlength="80" [(ngModel)]="estado.accion.codigo" (ngModelChange)="tocar()"
+              placeholder="CAT_CREAR"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm uppercase" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Tipo</label>
+            <select [(ngModel)]="estado.accion.tipo" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              @for (tipo of tiposAccion; track tipo) {
+                <option [ngValue]="tipo">{{ tipo }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Ejecución</label>
+            <select [(ngModel)]="estado.accion.ejecucion" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              <option value="CLIENTE">CLIENTE</option>
+              <option value="SERVIDOR">SERVIDOR</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Descripción</label>
+            <input maxlength="300" [(ngModel)]="estado.accion.descripcion" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+
+          @if (estado.accion.ejecucion === 'CLIENTE') {
+            <div class="md:col-span-2">
+              <label class="mb-1 block text-xs font-semibold text-primary-dark">Manejador *</label>
+              <input maxlength="120" [(ngModel)]="estado.accion.manejadorCodigo" (ngModelChange)="tocar()"
+                placeholder="MODAL_CATALOGO"
+                class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+            </div>
+          } @else {
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-primary-dark">Endpoint</label>
+              <input maxlength="300" [(ngModel)]="estado.accion.endpoint" (ngModelChange)="tocar()"
+                placeholder="/catalogos/:id"
+                class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-xs font-semibold text-primary-dark">Método</label>
+              <select [(ngModel)]="estado.accion.metodoHttp" (ngModelChange)="tocar()"
+                class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+                <option value="">—</option>
+                @for (metodo of metodos; track metodo) {
+                  <option [ngValue]="metodo">{{ metodo }}</option>
+                }
+              </select>
+            </div>
+          }
+
+          <div class="md:col-span-2">
+            <label class="flex items-center gap-2 text-sm text-primary-dark">
+              <input type="checkbox" [(ngModel)]="estado.accion.activo" (ngModelChange)="tocar()" />
+              Activo
+            </label>
+          </div>
+        </div>
+      }
+
+      <div class="mt-4 flex justify-end gap-2">
+        @if (estado.modo === 'ver') {
+          <button type="button" (click)="abrirAccion(estado.accion, 'editar')"
+            class="rounded border border-primary-light bg-white px-3 py-2 text-sm text-primary hover:bg-hover">
+            Editar
+          </button>
+        }
+        <button type="button" (click)="cerrarAccion()"
+          class="btn-hvc-primary rounded px-4 py-2 text-sm">
+          Listo
+        </button>
+      </div>
+    }
+  </app-modal-generico>
+
+  <!-- ── Modal de botón (Ver / Editar) ─────────────────────────────────── -->
+  <app-modal-generico [abierto]="!!botonModal()"
+    [titulo]="botonModal()?.modo === 'ver' ? 'Botón' : 'Editar botón'"
+    [subtitulo]="botonModal()?.boton?.etiqueta || botonModal()?.boton?.codigo || ''"
+    ancho="lg" (cerrar)="cerrarBoton()">
+    @if (botonModal(); as estado) {
+      @if (estado.modo === 'ver') {
+        <dl class="grid gap-2 sm:grid-cols-2">
+          @for (dato of resumenBoton(estado.boton); track dato.etiqueta) {
+            <div class="rounded border border-primary-light/60 px-2 py-1.5">
+              <dt class="text-[10px] font-semibold uppercase tracking-wide text-primary-light">{{ dato.etiqueta }}</dt>
+              <dd class="text-xs text-primary-dark">{{ dato.valor }}</dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <div class="grid gap-3 md:grid-cols-2">
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Código *</label>
+            <input maxlength="80" [(ngModel)]="estado.boton.codigo" (ngModelChange)="tocar()"
+              placeholder="CAT_NUEVO"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm uppercase" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Etiqueta *</label>
+            <input maxlength="120" [(ngModel)]="estado.boton.etiqueta" (ngModelChange)="tocar()"
+              placeholder="Nuevo catálogo"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Acción *</label>
+            <select [ngModel]="valorAccion(estado.boton)"
+              (ngModelChange)="asignarAccion(estado.boton, $event)"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              <option value="">Seleccione una acción…</option>
+              @for (accion of accionesSeleccionables; track accion.valor) {
+                <option [ngValue]="accion.valor">{{ accion.etiqueta }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Ícono</label>
+            <div class="flex items-center gap-2">
+              <input [id]="'wizard-boton-icono-' + estado.boton.clave"
+                [attr.list]="'wizard-boton-iconos-' + estado.boton.clave"
+                maxlength="80" [(ngModel)]="estado.boton.icono"
+                (ngModelChange)="alCambiarIconoBoton(estado.boton, $event)"
+                placeholder="p. ej. plus, square-pen, trash-2"
+                class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+              <span class="flex h-[38px] w-11 shrink-0 items-center justify-center rounded border border-dashed border-primary-light bg-white">
+                <app-custom-icon [name]="iconoBotonPrevio(estado.boton)" [size]="20"></app-custom-icon>
+              </span>
+            </div>
+            <datalist [id]="'wizard-boton-iconos-' + estado.boton.clave">
+              @for (icono of iconosDisponibles(); track icono.nombre) {
+                <option [value]="icono.nombre"></option>
+              }
+            </datalist>
+            @if (!iconoBotonRegistrado(estado.boton)) {
+              <p class="mt-1 text-[11px] text-danger">
+                El ícono «{{ estado.boton.icono }}» no está registrado o está inactivo.
+              </p>
+            }
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Variante</label>
+            <select [(ngModel)]="estado.boton.variante" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              @for (variante of variantes; track variante) {
+                <option [ngValue]="variante">{{ variante }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Ámbito</label>
+            <select [(ngModel)]="estado.boton.ambito" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              @for (ambito of ambitos; track ambito) {
+                <option [ngValue]="ambito">{{ ambito }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Orden</label>
+            <input type="number" min="1" [ngModel]="estado.boton.orden"
+              (ngModelChange)="cambiarOrden(estado.boton, $event)"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Permiso</label>
+            <select [(ngModel)]="estado.boton.permisoId" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              <option [ngValue]="null">Sin permiso</option>
+              @for (permiso of permisosDisponibles(); track permiso.id) {
+                <option [ngValue]="permiso.id">{{ permiso.codigo }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Tooltip</label>
+            <input maxlength="200" [(ngModel)]="estado.boton.tooltip" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm" />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-5 md:col-span-2">
+            <label class="flex items-center gap-2 text-sm text-primary-dark">
+              <input type="checkbox" [(ngModel)]="estado.boton.visible" (ngModelChange)="tocar()" />
+              Visible
+            </label>
+            <label class="flex items-center gap-2 text-sm text-primary-dark">
+              <input type="checkbox" [(ngModel)]="estado.boton.soloEscritorio" (ngModelChange)="tocar()" />
+              Solo escritorio
+            </label>
+            <label class="flex items-center gap-2 text-sm text-primary-dark">
+              <input type="checkbox" [(ngModel)]="estado.boton.activo" (ngModelChange)="tocar()" />
+              Activo
+            </label>
+          </div>
+        </div>
+      }
+
+      <div class="mt-4 flex justify-end gap-2">
+        @if (estado.modo === 'ver') {
+          <button type="button" (click)="abrirBoton(estado.boton, 'editar')"
+            class="rounded border border-primary-light bg-white px-3 py-2 text-sm text-primary hover:bg-hover">
+            Editar
+          </button>
+        }
+        <button type="button" (click)="cerrarBoton()"
+          class="btn-hvc-primary rounded px-4 py-2 text-sm">
+          Listo
+        </button>
+      </div>
+    }
+  </app-modal-generico>
 
   <!-- ── PIE ───────────────────────────────────────────────────────────── -->
   <div class="flex flex-wrap items-center justify-between gap-2 border-t border-primary-light/60 pt-3">

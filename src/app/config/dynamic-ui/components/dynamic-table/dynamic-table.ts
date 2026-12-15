@@ -38,8 +38,13 @@ export class DynamicTableComponent {
   cargando = input<boolean>(false);
   botonesFila = input<UiBoton[]>([]);
 
-  accionFila = output<{ boton: UiBoton; fila: UiFila }>();
-  alternar = output<{ columna: UiColumna; fila: UiFila; activo: boolean }>();
+  accionFila = output<{ boton: UiBoton; fila: UiFila; cuerpo: UiCuerpo }>();
+  alternar = output<{
+    columna: UiColumna;
+    fila: UiFila;
+    activo: boolean;
+    cuerpo: UiCuerpo;
+  }>();
   paginaChange = output<number>();
 
   readonly columnas = computed<UiColumna[]>(() =>
@@ -144,11 +149,11 @@ export class DynamicTableComponent {
   }
 
   alternarFila(columna: UiColumna, fila: UiFila, activo: boolean): void {
-    this.alternar.emit({ columna, fila, activo });
+    this.alternar.emit({ columna, fila, activo, cuerpo: this.cuerpo() });
   }
 
   ejecutar(boton: UiBoton, fila: UiFila): void {
-    this.accionFila.emit({ boton, fila });
+    this.accionFila.emit({ boton, fila, cuerpo: this.cuerpo() });
   }
 
   cambiarPagina(paginacion: IPagination): void {
