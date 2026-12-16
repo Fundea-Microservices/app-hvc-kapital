@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       environment-name:
-        description: "Nombre del GitHub Environment (ej. development o production)"
+        description: "Nombre del GitHub Environment: development, testing o production (también define envName del frontend)"
         required: true
         type: string
 
@@ -67,6 +67,7 @@ jobs:
           cat <<EOF > src/environments/environment.ts
           export const environment = {
               production: true,
+              envName: '${{ inputs.environment-name }}',
               path: '${API_URL}',
               apiPath: '${API_URL}${API_PREFIX}',
               tokenCheckInterval: 5, // minutos

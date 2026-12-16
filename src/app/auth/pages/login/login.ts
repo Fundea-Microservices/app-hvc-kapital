@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../services/auth/auth.service';
 import { AccesoService } from '../../../../services/auth/acceso.service';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   selector: 'app-login',
@@ -16,6 +17,9 @@ export default class LoginComponent {
   public accesoService = inject(AccesoService);
   // public userAliado = this.authService.getUserStorage();
   public router = inject(Router)
+
+  /** Ambiente actual ('development' | 'testing' | 'production'); en producción no se muestra distintivo. */
+  readonly envName: string = environment.envName;
 
   userName = signal('');
   password = signal('');

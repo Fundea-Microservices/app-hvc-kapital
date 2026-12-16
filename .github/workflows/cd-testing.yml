@@ -1,0 +1,33 @@
+name: "CD Testing - Pipeline (Frontend)"
+
+on:
+  push:
+    branches: [ "testing" ]
+  # Permite lanzar el pipeline completo a mano desde la pestaña Actions
+  workflow_dispatch:
+
+# Evita dos despliegues simultáneos sobre el mismo directorio de nginx.
+# Los despliegues se encolan en lugar de pisarse.
+concurrency:
+  group: cd-testing-frontend
+  cancel-in-progress: false
+
+jobs:
+  # 1. Mandar a llamar al flujo de seguridad
+  ejecutar-seguridad:
+    name: "Validaciones de Seguridad"
+    uses: ./.github/workflows/security-scan.yml
+
+  # 2. Si el escaneo es exitoso, proceder con el despliegue del Frontend
+  desplegar-frontend:
+    name: "Despliegue del Frontend"
+    needs: ejecutar-seguridad
+    uses: ./.github/workflows/deploy-frontend.yml
+    secrets: inherit
+    with:
+      # Mismo servidor que develop: solo el runner "localhost" tiene la etiqueta "hvc".
+      runner-tag: "hvc"
+      deploy-dir: "/var/www/app-hvc-kapital-test/browser"
+      # Requiere el GitHub Environment "testing" con los secrets
+      # HVC_DEV_API_URL y HVC_DEV_PREFIX. También define envName = 'testing'.
+      environment-name: "testing"
