@@ -1,0 +1,15 @@
+.carousel-btn-edit {
+  background-color: var(--hvc-accent-orange);
+  transition: background-color 0.2s ease;
+}
+.carousel-btn-edit:hover {
+  background-color: var(--hvc-accent-gold);
+}
+
+.carousel-btn-delete {
+  background-color: var(--hvc-danger);
+  transition: background-color 0.2s ease;
+}
+.carousel-btn-delete:hover {
+  background-color: color-mix(in srgb, var(--hvc-danger) 80%, black);
+}

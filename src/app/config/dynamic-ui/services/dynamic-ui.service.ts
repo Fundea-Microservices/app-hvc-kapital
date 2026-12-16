@@ -11,6 +11,7 @@ import {
   UiCuerpo,
   UiFila,
   UiFiltro,
+  UiLookupConfig,
   UiOpcionFiltro,
 } from '../models/dynamic-ui.models';
 
@@ -18,6 +19,23 @@ interface EntradaCache {
   etag: string | null;
   config: UiConfigResuelta;
 }
+
+interface EntradaLookup {
+  estado: 'cargando' | 'listo' | 'error';
+  registros: Map<string, Record<string, unknown>>;
+  promesa: Promise<void> | null;
+}
+
+/**
+ * Catálogos de respaldo para resolver `CATALOGO.campo` cuando el backend aún no
+ * envía el bloque `lookups` (mejora opcional del contrato, §6.3).
+ */
+const LOOKUPS_CONOCIDOS: Record<string, UiLookupConfig> = {
+  FUNCIONALIDADES: { endpoint: '/config/funcionalidades?todos=true', valor: 'id', texto: 'nombre' },
+  MODULOS: { endpoint: '/modulos?todos=true', valor: 'id', texto: 'nombre' },
+  CATALOGOS: { endpoint: '/catalogos?todos=true', valor: 'id', texto: 'nombre+codigo' },
+  ROLES: { endpoint: '/auth/roles?todos=true', valor: 'id', texto: 'nombre' },
+};
 
 /**
  * Consumo de la configuración UI (`/v1/ui`) y de los datos declarados por la
@@ -36,6 +54,10 @@ interface EntradaCache {
 export class DynamicUiService extends HttpService {
   private readonly toastr = inject(ToastrService);
   private readonly cache = new Map<string, EntradaCache>();
+  /** Configuraciones `lookups` declaradas por el backend (por clave de catálogo). */
+  private readonly lookupsDeclarados = new Map<string, UiLookupConfig>();
+  /** Caché de registros por catálogo: clave → (valorId → fila). */
+  private readonly lookupsCache = new Map<string, EntradaLookup>();
 
   constructor() {
     super(inject(HttpClient));
@@ -54,6 +76,27 @@ export class DynamicUiService extends HttpService {
     );
   }
 
+  /**
+   * Comprueba en silencio (sin toasts) si la pantalla existe, está activa y es
+   * visible para el usuario. Se usa en el enrutamiento híbrido para decidir
+   * entre la vista dinámica y la estática (fallback).
+   */
+  async pantallaDisponible(codigo: string): Promise<boolean> {
+    const limpio = (codigo || '').trim().toUpperCase();
+    if (!limpio) return false;
+
+    const config = await this.resolverConfig(
+      `codigo:${limpio}`,
+      `/ui/pantallas/por-codigo/${encodeURIComponent(limpio)}`,
+      true
+    );
+    return (
+      !!config &&
+      config.pantalla?.activo !== false &&
+      config.pantalla?.visible !== false
+    );
+  }
+
   /** `GET /ui/pantallas/por-menu/:menuId`. */
   resolverPorMenu(menuId: string): Promise<UiConfigResuelta | null> {
     const limpio = (menuId || '').trim();
@@ -67,6 +110,8 @@ export class DynamicUiService extends HttpService {
 
   /** Descarta la caché local (tras una mutación administrativa, por ejemplo). */
   invalidarCache(clave?: string): void {
+    this.lookupsCache.clear();
+    this.lookupsDeclarados.clear();
     if (clave) {
       this.cache.delete(clave);
       return;
@@ -76,7 +121,8 @@ export class DynamicUiService extends HttpService {
 
   private async resolverConfig(
     clave: string,
-    url: string
+    url: string,
+    silencioso = false
   ): Promise<UiConfigResuelta | null> {
     const cache = this.cache.get(clave);
     const headers: { [key: string]: string } = cache?.etag
@@ -90,10 +136,12 @@ export class DynamicUiService extends HttpService {
 
       const config = resp.body?.data;
       if (!resp.body?.success || !config) {
-        this.toastr.error(
-          resp.body?.message || 'La configuración de la pantalla llegó vacía.',
-          'Error'
-        );
+        if (!silencioso) {
+          this.toastr.error(
+            resp.body?.message || 'La configuración de la pantalla llegó vacía.',
+            'Error'
+          );
+        }
         return null;
       }
 
@@ -101,14 +149,127 @@ export class DynamicUiService extends HttpService {
         etag: resp.headers.get('ETag'),
         config,
       });
+      this.registrarLookups(config.lookups);
 
       return config;
     } catch (error: any) {
       // Sin cambios: se reutiliza la configuración cacheada.
       if (error?.status === 304 && cache) return cache.config;
 
-      this.mostrarError(error, 'No se pudo resolver la configuración de la pantalla');
+      if (!silencioso) {
+        this.mostrarError(error, 'No se pudo resolver la configuración de la pantalla');
+      }
       return null;
+    }
+  }
+
+  // ── Resolución de lookups ─────────────────────────────────────────────────
+
+  /** Registra el bloque `lookups` de una configuración resuelta. */
+  registrarLookups(lookups?: Record<string, UiLookupConfig>): void {
+    if (!lookups) return;
+    for (const [catalogo, config] of Object.entries(lookups)) {
+      if (!config?.endpoint) continue;
+      this.lookupsDeclarados.set(catalogo.trim().toUpperCase(), config);
+    }
+  }
+
+  /**
+   * Inicia (una sola vez) la carga de un catálogo de lookup y cachea sus
+   * registros por el campo `valor` (normalmente `id`).
+   */
+  precargarLookup(catalogo: string): Promise<void> {
+    const clave = (catalogo || '').trim().toUpperCase();
+    if (!clave) return Promise.resolve();
+
+    const existente = this.lookupsCache.get(clave);
+    if (existente) return existente.promesa ?? Promise.resolve();
+
+    const config = this.lookupsDeclarados.get(clave) ?? LOOKUPS_CONOCIDOS[clave];
+    if (!config?.endpoint) return Promise.resolve();
+
+    const entrada: EntradaLookup = {
+      estado: 'cargando',
+      registros: new Map(),
+      promesa: null,
+    };
+    this.lookupsCache.set(clave, entrada);
+
+    entrada.promesa = this.cargarCatalogoLookup(clave, config, entrada);
+    return entrada.promesa;
+  }
+
+  /**
+   * Devuelve el texto legible de un registro del catálogo ya cacheado.
+   * `campos` admite `campo` o `campo+campo`. Devuelve `null` si aún no está
+   * disponible (el llamador decide el fallback).
+   */
+  textoLookup(catalogo: string, campos: string, valor: unknown): string | null {
+    const clave = (catalogo || '').trim().toUpperCase();
+    const entrada = this.lookupsCache.get(clave);
+    if (!entrada || entrada.estado !== 'listo') return null;
+
+    const idCrudo =
+      valor && typeof valor === 'object'
+        ? (valor as Record<string, unknown>)['id']
+        : valor;
+    if (idCrudo === null || idCrudo === undefined || idCrudo === '') return null;
+
+    const registro = entrada.registros.get(String(idCrudo));
+    if (!registro) return null;
+
+    const listaCampos = (campos || '')
+      .split('+')
+      .map((campo) => campo.trim())
+      .filter(Boolean);
+    if (listaCampos.length === 0) return null;
+
+    const textos = listaCampos
+      .map((campo) => this.leerCampo(registro, campo, null))
+      .filter((texto) => texto !== null && texto !== undefined && texto !== '')
+      .map((texto) =>
+        typeof texto === 'object' ? '' : String(texto)
+      )
+      .filter(Boolean);
+
+    return textos.length > 0 ? textos.join(' · ') : null;
+  }
+
+  private async cargarCatalogoLookup(
+    catalogo: string,
+    config: UiLookupConfig,
+    entrada: EntradaLookup
+  ): Promise<void> {
+    const [rutaCruda, consulta] = config.endpoint.split('?');
+    const params: Record<string, unknown> = {};
+    if (consulta) {
+      for (const [clave, valor] of new URLSearchParams(consulta).entries()) {
+        params[clave] = valor;
+      }
+    }
+
+    try {
+      const resp = await firstValueFrom(
+        this.get<ApiResponse<unknown>>(this.normalizarUrl(rutaCruda), params)
+      );
+
+      if (!resp.body?.success) {
+        entrada.estado = 'error';
+        return;
+      }
+
+      const campoValor = (config.valor || 'id').trim();
+      const filas = this.normalizarFilas(resp.body.data);
+      for (const fila of filas) {
+        const registro = (fila ?? {}) as Record<string, unknown>;
+        const valor = this.leerCampo(registro, campoValor, '');
+        if (valor === null || valor === undefined || valor === '') continue;
+        entrada.registros.set(String(valor), registro);
+      }
+      entrada.estado = 'listo';
+    } catch (error: any) {
+      entrada.estado = 'error';
+      console.warn(`🚀 ~ DynamicUiService ~ lookup ${catalogo}:`, error?.status ?? error);
     }
   }
 
@@ -236,14 +397,15 @@ export class DynamicUiService extends HttpService {
     filtros: UiFiltro[],
     valores: Record<string, unknown>
   ): Promise<UiOpcionFiltro[]> {
-    const ruta = this.rutaOpciones(filtro);
+    const usaPlantilla = !!filtro.fuenteRef && /\{[^}]+\}/.test(filtro.fuenteRef);
+    const ruta = this.rutaOpciones(filtro, filtros, valores);
     if (!ruta) return [];
 
     const params: Record<string, unknown> = { todos: true };
 
     const padre = filtros.find((f) => f.id === filtro.dependerDeFiltroId);
     const valorPadre = padre ? valores[padre.codigo] : undefined;
-    if (padre && valorPadre !== undefined && valorPadre !== '') {
+    if (!usaPlantilla && padre && valorPadre !== undefined && valorPadre !== '') {
       params[padre.campoQuery] = valorPadre;
     }
 
@@ -281,12 +443,18 @@ export class DynamicUiService extends HttpService {
     }
   }
 
-  private rutaOpciones(filtro: UiFiltro): string | null {
+  private rutaOpciones(
+    filtro: UiFiltro,
+    filtros: UiFiltro[] = [],
+    valores: Record<string, unknown> = {}
+  ): string | null {
     if (filtro.fuenteRef) {
       if (filtro.fuenteTipo === 'CATALOGO') {
         return `/catalogos/codigo/${encodeURIComponent(filtro.fuenteRef)}/opciones`;
       }
-      return this.normalizarUrl(filtro.fuenteRef);
+      const resuelta = this.interpolarRuta(filtro.fuenteRef, filtros, valores);
+      if (!resuelta) return null;
+      return this.normalizarUrl(resuelta);
     }
 
     switch (filtro.fuenteTipo) {
@@ -297,6 +465,47 @@ export class DynamicUiService extends HttpService {
       default:
         return null;
     }
+  }
+
+  /**
+   * Resuelve plantillas de `fuenteRef` como `/modulos/{moduloId}/funcionalidades`.
+   * Cada placeholder se busca en los filtros por `campoQuery`, `codigo` o `id`.
+   * Si falta algún valor devuelve `null` para no consultar una ruta incompleta.
+   */
+  private interpolarRuta(
+    plantilla: string,
+    filtros: UiFiltro[],
+    valores: Record<string, unknown>
+  ): string | null {
+    if (!/\{[^}]+\}/.test(plantilla)) return plantilla;
+
+    let faltante = false;
+    const ruta = plantilla.replace(/\{\s*([\w.-]+)\s*\}/g, (_match, claveCruda: string) => {
+      const clave = claveCruda.replace(/^filtros\./i, '');
+      const valor = this.valorPlaceholder(clave, filtros, valores);
+      if (valor === undefined || valor === null || valor === '') {
+        faltante = true;
+        return '';
+      }
+      return encodeURIComponent(String(valor));
+    });
+
+    return faltante ? null : ruta;
+  }
+
+  private valorPlaceholder(
+    clave: string,
+    filtros: UiFiltro[],
+    valores: Record<string, unknown>
+  ): unknown {
+    const filtro = filtros.find(
+      (f) =>
+        f.campoQuery === clave ||
+        f.codigo.toLowerCase() === clave.toLowerCase() ||
+        f.id === clave
+    );
+    if (filtro) return valores[filtro.codigo];
+    return valores[clave];
   }
 
   // ── Acciones ──────────────────────────────────────────────────────────────

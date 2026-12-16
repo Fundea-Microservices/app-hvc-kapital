@@ -6,6 +6,7 @@ import {
   ViewChild,
   computed,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -22,6 +23,7 @@ import {
 import { ConfigModuloService } from '../../../../services/auth/config-modulo.service';
 import { ConfigFuncionalidadService } from '../../../../services/auth/config-funcionalidad.service';
 import { AutorizacionService } from '../../../../services/auth/autorizacion.service';
+import { UiCuerpo } from '../../dynamic-ui/models/dynamic-ui.models';
 
 @Component({
   selector: 'app-modulos-funcionalidades-page',
@@ -38,6 +40,9 @@ import { AutorizacionService } from '../../../../services/auth/autorizacion.serv
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class ModulosFuncionalidadesPageComponent implements OnInit {
+  cuerpo = input<UiCuerpo | null>(null);
+  readonly embebido = computed(() => this.cuerpo() !== null);
+
   private readonly moduloService = inject(ConfigModuloService);
   private readonly funcionalidadService = inject(ConfigFuncionalidadService);
   readonly autorizacionService = inject(AutorizacionService);

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination';
@@ -8,6 +8,7 @@ import { AutorizacionService } from '../../../../services/auth/autorizacion.serv
 import { IRol, IPermisoMatriz, AsignacionMatrizEnum, ASIGNACION_MATRIZ_LABELS } from '../../../../interfaces/auth';
 import { IPagination } from '../../../../interfaces/shared';
 import { ModalAutorizacionComponent } from '../../components/modal-autorizacion/modal-autorizacion';
+import { UiCuerpo } from '../../../config/dynamic-ui/models/dynamic-ui.models';
 
 @Component({
   selector: 'app-permisos-rol-page',
@@ -17,6 +18,9 @@ import { ModalAutorizacionComponent } from '../../components/modal-autorizacion/
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class PermisosRolPageComponent {
+  cuerpo = input<UiCuerpo | null>(null);
+  readonly embebido = computed(() => this.cuerpo() !== null);
+
   private rolService = inject(RolService);
   private permisoRolService = inject(PermisoRolService);
   autorizacionService = inject(AutorizacionService);

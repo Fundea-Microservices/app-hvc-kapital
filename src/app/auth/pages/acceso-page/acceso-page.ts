@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { RouterLink } from '@angular/router';
 import { RolService } from '../../../../services/auth/rol.service';
@@ -10,6 +10,7 @@ import { IAcceso, IMenu, IRol, ISubmenu } from '../../../../interfaces/auth';
 import UpsertAccesoComponent from '../../components/upsert-acceso/upsert-acceso';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
 import { ModalAutorizacionComponent } from '../../components/modal-autorizacion/modal-autorizacion';
+import { UiCuerpo } from '../../../config/dynamic-ui/models/dynamic-ui.models';
 
 @Component({
   selector: 'app-acceso-page',
@@ -20,6 +21,9 @@ import { ModalAutorizacionComponent } from '../../components/modal-autorizacion/
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class AccesoPageComponent {
+  cuerpo = input<UiCuerpo | null>(null);
+  readonly embebido = computed(() => this.cuerpo() !== null);
+
   private rolService = inject(RolService);
   private menuService = inject(MenuService);
   private accesoService = inject(AccesoService);
@@ -65,7 +69,10 @@ export default class AccesoPageComponent {
     const rolId = this.selectedRolId();
     if (!rolId) { this.accesos.set([]); return; }
     const res = await this.accesoService.getAccesosByRol(rolId);
-    if (res?.success) this.accesos.set(res.data || []);
+    if (res?.success) {
+      this.accesos.set(res.data || []);
+      this.sincronizarSesionSiMismoRol();
+    }
   }
 
   get principalMenus(): IMenu[] {
@@ -303,6 +310,7 @@ export default class AccesoPageComponent {
     try {
       let resp = await this.accesoService.updateAcceso(acceso);
       if (resp?.success) {
+        await this.refreshAccesos();
         this.cerrarModal();
       }
     } catch (error: any) {

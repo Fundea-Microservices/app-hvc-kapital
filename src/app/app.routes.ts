@@ -1,13 +1,106 @@
 import { Routes } from '@angular/router';
+import { environment } from '../environments/environment';
 import { AuthGuard } from '../services/auth/guards/auth-guard';
 import { AccessGuard } from '../services/auth/guards/access-guard';
-// import { AccessGuard } from './auth/guards/access-guard';
+import { pantallaDinamicaDisponible } from './config/dynamic-ui/routing/pantalla-dinamica.guard';
+
+/**
+ * En modo `'dinamico'` las pantallas migradas solo se resuelven con el shell
+ * dinámico: no se registran las rutas estáticas de respaldo. Con
+ * `'hibrido'` o `'estatico'` se conservan como fallback/rollback.
+ */
+const modoUiDinamica = environment.uiDinamica?.modo ?? 'estatico';
+
+const respaldosEstaticos: Routes =
+    modoUiDinamica === 'dinamico'
+        ? []
+        : [
+              {
+                  path: 'menus',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/menu-page/menu-page'),
+              },
+              {
+                  path: 'accesos',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/acceso-page/acceso-page'),
+              },
+              {
+                  path: 'general',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/configuraciones-page/configuraciones-page'),
+              },
+              {
+                  path: 'configuracion-general',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/config-general-page/config-general-page'),
+              },
+              {
+                  path: 'modulos-funcionalidades',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./config/pages/modulos-funcionalidades-page/modulos-funcionalidades-page'),
+              },
+              {
+                  path: 'catalogos',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./config/pages/catalogos-page/catalogos-page'),
+              },
+              {
+                  path: 'estructura-organizacional',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./config/pages/estructura-organizacional-page/estructura-organizacional-page'),
+              },
+              {
+                  path: 'roles',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/rol-page/rol-page'),
+              },
+              {
+                  path: 'puestos',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/puesto-page/puesto-page'),
+              },
+              {
+                  path: 'permisos',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/permiso-page/permiso-page'),
+              },
+              {
+                  path: 'permisos-rol',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/permisos-rol-page/permisos-rol-page'),
+              },
+              {
+                  path: 'permisos-usuario',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/permisos-usuario-page/permisos-usuario-page'),
+              },
+              {
+                  path: 'sedes',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/sucursal-page/sucursal-page'),
+              },
+              {
+                  path: 'usuarios',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/usuarios-page/usuarios-page'),
+              },
+              {
+                  path: 'bitacora',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./auth/pages/bitacora-page/bitacora-page'),
+              },
+              {
+                  path: 'carousel',
+                  pathMatch: 'full',
+                  loadComponent: () => import('./config/pages/carousel-page/carousel-page'),
+              },
+          ];
 
 export const routes: Routes = [
     {
         path: '',
-        // loadComponent: () => import('./shared/pages/home-page/home-page'),
-        loadComponent: () => import('./auth/pages/login/login')
+        loadComponent: () => import('./auth/pages/login/login'),
     },
     {
         path: 'login',
@@ -50,68 +143,106 @@ export const routes: Routes = [
                     },
                     {
                         path: 'menus',
-                        loadComponent: () => import('./auth/pages/menu-page/menu-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_MENUS')],
+                        data: { codigoPantalla: 'CONFIG_MENUS' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'accesos',
-                        loadComponent: () => import('./auth/pages/acceso-page/acceso-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_ACCESOS')],
+                        data: { codigoPantalla: 'CONFIG_ACCESOS' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'general',
-                        loadComponent: () => import('./auth/pages/configuraciones-page/configuraciones-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_CONFIGURACIONES')],
+                        data: { codigoPantalla: 'CONFIG_CONFIGURACIONES' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'configuracion-general',
-                        loadComponent: () => import('./auth/pages/config-general-page/config-general-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_GENERAL')],
+                        data: { codigoPantalla: 'CONFIG_GENERAL' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'modulos-funcionalidades',
-                        loadComponent: () => import('./config/pages/modulos-funcionalidades-page/modulos-funcionalidades-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_MODULOS_FUNCIONALIDADES')],
+                        data: { codigoPantalla: 'CONFIG_MODULOS_FUNCIONALIDADES' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'catalogos',
-                        loadComponent: () => import('./config/pages/catalogos-page/catalogos-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_CATALOGOS')],
+                        data: { codigoPantalla: 'CONFIG_CATALOGOS' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'estructura-organizacional',
-                        loadComponent: () => import('./config/pages/estructura-organizacional-page/estructura-organizacional-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_ESTRUCTURA_ORGANIZACIONAL')],
+                        data: { codigoPantalla: 'CONFIG_ESTRUCTURA_ORGANIZACIONAL' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'roles',
-                        loadComponent: () => import('./auth/pages/rol-page/rol-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_ROLES')],
+                        data: { codigoPantalla: 'CONFIG_ROLES' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'puestos',
-                        loadComponent: () => import('./auth/pages/puesto-page/puesto-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_PUESTOS')],
+                        data: { codigoPantalla: 'CONFIG_PUESTOS' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'permisos',
-                        loadComponent: () => import('./auth/pages/permiso-page/permiso-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_PERMISOS')],
+                        data: { codigoPantalla: 'CONFIG_PERMISOS' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'permisos-rol',
-                        loadComponent: () => import('./auth/pages/permisos-rol-page/permisos-rol-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_PERMISOS_ROL')],
+                        data: { codigoPantalla: 'CONFIG_PERMISOS_ROL' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'permisos-usuario',
-                        loadComponent: () => import('./auth/pages/permisos-usuario-page/permisos-usuario-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_PERMISOS_USUARIO')],
+                        data: { codigoPantalla: 'CONFIG_PERMISOS_USUARIO' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'sucursales',
-                        loadComponent: () => import('./auth/pages/sucursal-page/sucursal-page'),
+                        redirectTo: 'sedes',
+                        pathMatch: 'full',
+                    },
+                    {
+                        path: 'sedes',
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_SEDES')],
+                        data: { codigoPantalla: 'CONFIG_SEDES' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'usuarios',
-                        loadComponent: () => import('./auth/pages/usuarios-page/usuarios-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_USUARIOS')],
+                        data: { codigoPantalla: 'CONFIG_USUARIOS' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'bitacora',
-                        loadComponent: () => import('./auth/pages/bitacora-page/bitacora-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_BITACORA')],
+                        data: { codigoPantalla: 'CONFIG_BITACORA' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {
                         path: 'carousel',
-                        loadComponent: () => import('./config/pages/carousel-page/carousel-page'),
+                        canMatch: [pantallaDinamicaDisponible('CONFIG_CARRUSEL')],
+                        data: { codigoPantalla: 'CONFIG_CARRUSEL' },
+                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
+                    ...respaldosEstaticos,
                     {
                         path: 'carousel/nuevo',
                         loadComponent: () => import('./config/pages/carousel-upsert-page/carousel-upsert-page'),
@@ -120,61 +251,9 @@ export const routes: Routes = [
                         path: 'carousel/editar/:id',
                         loadComponent: () => import('./config/pages/carousel-upsert-page/carousel-upsert-page'),
                     },
-                ]
+                ],
             },
-            //     children: [
-            //         {
-            //             path: '',
-            //             loadComponent: () => import('./configuracion/pages/config-page/config-page'),
-            //             // canActivate: [AccessGuard]
-            //         },
-            //         {
-            //             path: 'config',
-            //             loadComponent: () => import('./configuracion/pages/configuraciones-page/configuraciones-page.component'),
-            //             canActivate: [AccessGuard]
-            //         },
-            //         {
-            //             path: 'user',
-            //             loadComponent: () => import('./configuracion/pages/user-page/user-page'),
-            //             canActivate: [AccessGuard]
-            //         },
-            //         {
-            //             path: 'users',
-            //             loadComponent: () => import('./configuracion/pages/users-page/users-page'),
-            //             canActivate: [AccessGuard]
-            //         },
-            //         {
-            //             path: 'roles',
-            //             loadComponent: () => import('./configuracion/pages/rol-page/rol-page'),
-            //             canActivate: [AccessGuard]
-            //         },
-            //         {
-            //             path: 'metodos',
-            //             loadComponent: () => import('./configuracion/pages/metodos-auth-page/metodos-auth-page.component'),
-            //             canActivate: [AccessGuard]
-            //         },
-            //         {
-            //             path: 'menus',
-            //             loadComponent: () => import('./configuracion/pages/menu-page/menu-page.component'),
-            //             canActivate: [AccessGuard]
-            //         },
-            //         {
-            //             path: 'accesos',
-            //             loadComponent: () => import('./configuracion/pages/acceso-page/acceso-page.component'),
-            //             canActivate: [AccessGuard]
-            //         }
-            //     ]
-            // },
-            // {
-            //     path: 'reportes',
-            //     children: [
-            //         {
-            //             path: '',
-            //             loadComponent: () => import('./reportes/pages/home-reporte/home-reporte.component'),
-            //         }
-            //     ]
-            // },
-        ]
+        ],
     },
     {
         path: '404',
@@ -187,7 +266,5 @@ export const routes: Routes = [
     {
         path: '**',
         loadComponent: () => import('./shared/pages/404-page/404-page'),
-    }
-
-
+    },
 ];

@@ -175,7 +175,10 @@ export class BitacoraService extends HttpService {
   // DELETE /auth/bitacora/:id
   // ============================================================================
 
-  async eliminarRegistro(id: string): Promise<BitacoraResponse | null> {
+  async eliminarRegistro(
+    id: string,
+    { rethrow428 = false }: { rethrow428?: boolean } = {}
+  ): Promise<BitacoraResponse | null> {
     try {
       const resp = await firstValueFrom(
         this.delete<BitacoraResponse>(`${this.endpoints.bitacora}/${id}`)
@@ -187,6 +190,7 @@ export class BitacoraService extends HttpService {
       }
       return null;
     } catch (error: any) {
+      if (rethrow428 && error?.status === 428) throw error;
       console.log('🚀 ~ BitacoraService ~ eliminarRegistro ~ error:', error);
       this.toastr.error(
         error?.error?.message || 'Error al eliminar registro de bitácora',

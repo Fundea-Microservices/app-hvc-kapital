@@ -1,0 +1,39 @@
+.bitacora-tab {
+  color: var(--hvc-primary-light);
+  background: transparent;
+  border-bottom: 2px solid transparent;
+  font-weight: 500;
+}
+.bitacora-tab:hover {
+  color: var(--hvc-primary-dark);
+  background: rgba(0, 0, 0, 0.03);
+}
+.bitacora-tab.active {
+  color: var(--hvc-accent-orange);
+  border-bottom-color: var(--hvc-accent-orange);
+  font-weight: 600;
+}
+
+.bitacora-search-input {
+  border: 1px solid var(--hvc-primary-light);
+}
+.bitacora-search-input:focus {
+  border-color: var(--hvc-primary);
+  box-shadow: 0 0 0 2px rgba(30, 51, 94, 0.15);
+}
+
+.bitacora-btn-view {
+  background-color: var(--hvc-primary);
+  transition: background-color 0.2s ease;
+}
+.bitacora-btn-view:hover {
+  background-color: var(--hvc-primary-dark);
+}
+
+.bitacora-btn-delete {
+  background-color: var(--hvc-danger, #EF4444);
+  transition: background-color 0.2s ease;
+}
+.bitacora-btn-delete:hover {
+  background-color: #dc2626;
+}

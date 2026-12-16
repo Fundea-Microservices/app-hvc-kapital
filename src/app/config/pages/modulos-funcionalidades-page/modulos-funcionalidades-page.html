@@ -1,3 +1,4 @@
+@if (!embebido()) {
 <nav class="mb-4" aria-label="breadcrumb">
   <ol class="flex flex-wrap text-sm text-primary-dark">
     <li class="flex items-center">
@@ -11,14 +12,17 @@
     <li class="flex items-center text-primary-light">Módulos y Funcionalidades</li>
   </ol>
 </nav>
+}
 
-<div class="shadow rounded-lg border border-primary-light">
+<div [class]="embebido() ? '' : 'shadow rounded-lg border border-primary-light'">
   <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-primary-light">
+    @if (!embebido()) {
     <div>
       <h2 class="text-lg font-semibold text-primary-dark">
         Módulos y Funcionalidades
       </h2>
     </div>
+    }
     <div class="flex gap-2">
       <button type="button" (click)="abrirModalCrearModulo()"
         class="btn-hvc-primary px-4 py-2 text-sm rounded">
@@ -367,6 +371,7 @@
   </div>
 </div>
 
+@if (!embebido()) {
 <!-- MODAL AUTORIZACIÓN -->
 <app-modal-autorizacion
   [permisoCodigo]="autorizacionService.datosAutorizacion()?.permisoCodigo || ''"
@@ -374,3 +379,4 @@
   [isLoading]="autorizacionService.procesando()"
   (confirm)="autorizacionService.confirmarAutorizacion($event)"
   (cancel)="autorizacionService.cerrarModal()" />
+}

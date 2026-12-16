@@ -1,0 +1,234 @@
+<p class="text-sm text-primary-light mb-3">Registro de solicitudes y autorizaciones</p>
+
+<!-- Tabs de filtro -->
+<div class="py-2 border-b border-primary-light flex gap-1 mb-3">
+  <button
+    type="button"
+    (click)="onFiltroChange('todos')"
+    class="bitacora-tab px-3 py-1.5 text-sm rounded-t transition"
+    [class.active]="filtroVista() === 'todos'"
+  >
+    Todos
+  </button>
+  <button
+    type="button"
+    (click)="onFiltroChange('mis-solicitudes')"
+    class="bitacora-tab px-3 py-1.5 text-sm rounded-t transition"
+    [class.active]="filtroVista() === 'mis-solicitudes'"
+  >
+    Mis Solicitudes
+  </button>
+  <button
+    type="button"
+    (click)="onFiltroChange('mis-pendientes')"
+    class="bitacora-tab px-3 py-1.5 text-sm rounded-t transition"
+    [class.active]="filtroVista() === 'mis-pendientes'"
+  >
+    Mis Pendientes
+  </button>
+</div>
+
+<!-- Búsqueda -->
+<form class="flex flex-wrap items-center gap-3 mb-4" (submit)="$event.preventDefault()">
+  <div class="flex-1 min-w-[200px]">
+    <label for="dynSearchBitacora" class="sr-only">Buscar en bitácora</label>
+    <input
+      type="text"
+      id="dynSearchBitacora"
+      placeholder="Buscar por endpoint, usuario o permiso..."
+      [value]="buscador()"
+      (input)="onSearch($any($event.target).value)"
+      class="bitacora-search-input w-full px-3 py-2 rounded-md focus:outline-none focus:ring-2"
+    />
+  </div>
+</form>
+
+<!-- Tabla -->
+<div class="overflow-x-auto">
+  <table class="gc-table min-w-full text-left">
+    <thead>
+      <tr>
+        <th class="gc-th">#</th>
+        <th class="gc-th">Endpoint</th>
+        <th class="gc-th">Método</th>
+        <th class="gc-th">Solicitante</th>
+        <th class="gc-th">Autorizador</th>
+        <th class="gc-th">Permiso</th>
+        <th class="gc-th">Fecha</th>
+        <th class="gc-th">Acciones</th>
+      </tr>
+    </thead>
+    <tbody>
+      @if (isLoading()) {
+        <tr>
+          <td colspan="8" class="px-4 py-8 text-center text-primary-light">Cargando registros...</td>
+        </tr>
+      } @else if (registros().length === 0) {
+        <tr>
+          <td colspan="8" class="px-4 py-8 text-center text-primary-light">
+            <app-custom-icon name="book-open" class="inline mr-2" [size]="20"></app-custom-icon>
+            No se encontraron registros de autorización
+          </td>
+        </tr>
+      } @else {
+        @for (registro of registros(); track registro.id; let i = $index) {
+          <tr class="bitacora-table-row">
+            <td class="px-2 py-2 text-center border border-table-border">{{ getRowNumber(i) }}</td>
+            <td class="px-2 py-2 font-mono text-xs border border-table-border">{{ registro.endpoint }}</td>
+            <td class="px-2 py-2 text-center border border-table-border">
+              <span
+                class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-full"
+                [class]="registro.metodo_http === 'DELETE' ? 'bg-danger/10 text-danger' :
+                         registro.metodo_http === 'POST' ? 'bg-success/10 text-success' :
+                         registro.metodo_http === 'PUT' ? 'bg-accent-orange/10 text-accent-orange' :
+                         'bg-primary/10 text-primary'"
+              >
+                {{ registro.metodo_http || '-' }}
+              </span>
+            </td>
+            <td class="px-2 py-2 border border-table-border">
+              {{ registro.solicitante?.nombreCompleto || registro.solicitanteId }}
+            </td>
+            <td class="px-2 py-2 border border-table-border">
+              {{ registro.autorizador?.nombreCompleto || registro.autorizadorId }}
+            </td>
+            <td class="px-2 py-2 border border-table-border">
+              <span class="inline-flex items-center px-2 py-0.5 text-xs font-semibold rounded-full bg-accent-orange/10 text-accent-orange">
+                {{ registro.permiso?.codigo || '-' }}
+              </span>
+            </td>
+            <td class="px-2 py-2 text-sm border border-table-border">
+              {{ registro.created_at | tzDate: 'dd/MM/yyyy HH:mm' }}
+            </td>
+            <td class="px-3 py-1.5 text-center space-x-2 border border-table-border">
+              <button
+                type="button"
+                (click)="verDetalle(registro)"
+                class="bitacora-btn-view px-2 py-1 text-white rounded text-xs transition"
+                title="Ver detalle"
+              >
+                <app-custom-icon name="eye" color="#eee" [size]="16"></app-custom-icon>
+              </button>
+              @if (esAdmin()) {
+                <button
+                  type="button"
+                  (click)="abrirEliminar(registro)"
+                  class="bitacora-btn-delete px-2 py-1 text-white rounded text-xs transition"
+                  title="Eliminar"
+                >
+                  <app-custom-icon name="trash-2" color="#eee" [size]="16"></app-custom-icon>
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (pagination().totalItems > 0) {
+  <div class="mt-4 flex justify-center items-center">
+    <app-pagination [paginationObj]="pagination()" (changePage)="onChangePage($event)" [showText]="true" />
+  </div>
+}
+
+<!-- Modal detalle -->
+@if (detalleAbierto()) {
+  <div class="fixed inset-0 z-80 flex items-start justify-center bg-black/50 p-3 overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-xl shadow-2xs border border-primary-light w-full sm:max-w-lg mt-7">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 class="font-bold text-primary-dark">Detalle de Autorización</h3>
+        <button type="button" (click)="cerrarDetalle()" class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        @if (registroSeleccionado(); as reg) {
+          <div>
+            <label class="block text-xs font-medium text-primary-light mb-1">Endpoint</label>
+            <p class="text-sm font-mono text-primary-dark bg-gray-50 px-3 py-2 rounded border border-primary-light">
+              {{ reg.metodo_http || 'GET' }} /{{ reg.endpoint }}
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-primary-light mb-1">Solicitante</label>
+              <p class="text-sm text-primary-dark">{{ reg.solicitante?.nombreCompleto || 'N/A' }}</p>
+              @if (reg.solicitante?.userName) {
+                <p class="text-xs text-primary-light">@{{ reg.solicitante?.userName }}</p>
+              }
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-primary-light mb-1">Autorizador</label>
+              <p class="text-sm text-primary-dark">{{ reg.autorizador?.nombreCompleto || 'N/A' }}</p>
+              @if (reg.autorizador?.userName) {
+                <p class="text-xs text-primary-light">@{{ reg.autorizador?.userName }}</p>
+              }
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-primary-light mb-1">Permiso</label>
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold rounded-full bg-accent-orange/10 text-accent-orange">
+                {{ reg.permiso?.codigo || 'N/A' }}
+              </span>
+              <span class="text-sm text-primary-dark">
+                {{ reg.permiso?.modulo }} / {{ reg.permiso?.accion }}
+              </span>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-primary-light mb-1">Body de la petición (JSON)</label>
+            <pre class="text-xs text-primary-dark bg-gray-50 px-3 py-2 rounded border border-primary-light overflow-x-auto max-h-64">{{ bodyFormateado(reg) }}</pre>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-primary-light mb-1">Fecha de registro</label>
+            <p class="text-sm text-primary-dark">{{ reg.created_at | tzDate: 'dd/MM/yyyy HH:mm:ss' }}</p>
+          </div>
+        }
+      </div>
+      <div class="flex justify-end items-center gap-x-2 py-3 px-4 border-t border-primary-light">
+        <button type="button" (click)="cerrarDetalle()" class="py-2 px-4 text-sm font-medium rounded-lg bg-white border border-primary-light text-primary-dark hover:bg-gray-50">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal eliminar -->
+@if (eliminarAbierto()) {
+  <div class="fixed inset-0 z-80 flex items-start justify-center bg-black/50 p-3 overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-xl shadow-2xs border border-primary-light w-full sm:max-w-lg mt-7">
+      <div class="flex justify-between items-center py-3 px-4 border-b border-primary-light">
+        <h3 class="font-bold text-primary-dark">Eliminar registro</h3>
+        <button type="button" (click)="cerrarEliminar()" class="size-8 inline-flex justify-center items-center rounded-full bg-hover" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="p-4">
+        <div class="text-sm rounded-lg p-4 bg-danger/10 text-primary-dark" role="alert">
+          <h3 class="text-sm font-semibold">¿Está seguro de eliminar este registro de la bitácora?</h3>
+          @if (registroSeleccionado(); as reg) {
+            <p class="mt-1 text-xs text-primary-light">
+              {{ reg.metodo_http }} /{{ reg.endpoint }} — {{ reg.solicitante?.nombreCompleto }}
+            </p>
+          }
+        </div>
+      </div>
+      <div class="flex justify-end items-center gap-x-2 py-3 px-4 border-t border-primary-light">
+        <button type="button" (click)="cerrarEliminar()" class="py-2 px-3 text-sm font-medium rounded-lg bg-white border border-primary-light">Cerrar</button>
+        <button
+          type="button"
+          (click)="eliminarRegistro(registroSeleccionado()!)"
+          [disabled]="guardando()"
+          class="py-2 px-3 text-sm font-medium rounded-lg text-white bg-danger disabled:opacity-50"
+        >
+          @if (guardando()) { Eliminando... } @else { Eliminar }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+

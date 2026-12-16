@@ -117,6 +117,22 @@ export class UpsertMenuComponent implements OnDestroy {
     return this.nuevo() ? 'Crear Menú' : 'Actualizar Menú';
   }
 
+  etiquetaParent(parent: IMenu): string {
+    const etiquetas: string[] = [];
+    const visitados = new Set<string>();
+    let actual: IMenu | undefined = parent;
+
+    while (actual && !visitados.has(actual.id ?? '')) {
+      if (actual.id) visitados.add(actual.id);
+      etiquetas.unshift(actual.label);
+      actual = actual.parentMenuId
+        ? this.parentMenus().find((m) => m.id === actual!.parentMenuId)
+        : undefined;
+    }
+
+    return etiquetas.join(' / ');
+  }
+
   onSubmit() {
     if (this.form().invalid) return;
     const raw = this.form().value;

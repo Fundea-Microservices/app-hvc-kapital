@@ -1,3 +1,4 @@
+@if (!embebido()) {
 <nav class="mb-4" aria-label="breadcrumb">
   <ol class="flex flex-wrap text-sm text-primary-dark">
     <li class="flex items-center">
@@ -11,12 +12,15 @@
     <li class="flex items-center text-primary-light">Estructura organizacional</li>
   </ol>
 </nav>
+}
 
-<div class="shadow rounded-lg border border-primary-light">
+<div [class]="embebido() ? '' : 'shadow rounded-lg border border-primary-light'">
   <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-primary-light">
+    @if (!embebido()) {
     <div>
       <h2 class="text-lg font-semibold text-primary-dark">Estructura y puestos organizacionales</h2>
     </div>
+    }
     <div class="flex flex-wrap items-center gap-2">
       <button type="button" (click)="cambiarVista(vista() === 'organigrama' ? 'catalogo' : 'organigrama')"
         class="inline-flex items-center gap-2 px-4 py-2 text-sm rounded border border-primary-light bg-white text-primary-dark hover:bg-hover">
@@ -543,6 +547,7 @@
   </div>
 </div>
 
+@if (!embebido()) {
 <!-- MODAL: AUTORIZACIÓN DE SEGUNDO USUARIO -->
 <app-modal-autorizacion
   [permisoCodigo]="autorizacionService.datosAutorizacion()?.permisoCodigo || ''"
@@ -550,3 +555,4 @@
   [isLoading]="autorizacionService.procesando()"
   (confirm)="autorizacionService.confirmarAutorizacion($event)"
   (cancel)="autorizacionService.cerrarModal()" />
+}

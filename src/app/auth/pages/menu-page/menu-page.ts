@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination';
 import { IMenu } from '../../../../interfaces/auth';
@@ -7,6 +8,7 @@ import { IPagination } from '../../../../interfaces/shared';
 import type { ApiMetadata } from '../../../../interfaces/api-response';
 import { MenuService } from '../../../../services/auth/menu.service';
 import { AutorizacionService } from '../../../../services/auth/autorizacion.service';
+import { AuthService } from '../../../../services/auth/auth.service';
 import { UpsertMenuComponent } from '../../components/upsert-menu/upsert-menu';
 import { ModalAutorizacionComponent } from '../../components/modal-autorizacion/modal-autorizacion';
 
@@ -34,6 +36,8 @@ const emptyMenu: IMenu = {
 export default class MenuPageComponent {
   menuService = inject(MenuService);
   autorizacionService = inject(AutorizacionService);
+  private readonly authService = inject(AuthService);
+  private readonly toastr = inject(ToastrService);
 
   menusPrincipales = signal<IMenu[]>([]);
   submenus = signal<IMenu[]>([]);
@@ -219,7 +223,45 @@ export default class MenuPageComponent {
     }
   }
 
+  /**
+   * Valida que el menú padre no sea el propio menú ni genere un ciclo en la
+   * jerarquía (el padre es el propio menú o uno de sus descendientes).
+   */
+  private validarJerarquiaMenu(menu: IMenu): string | null {
+    const parentId = menu.principal ? null : menu.parentMenuId ?? null;
+    if (!parentId) return null;
+
+    if (menu.id && parentId === menu.id) {
+      return 'Un menú no puede ser su propio padre.';
+    }
+
+    const porId = new Map<string, IMenu>();
+    for (const item of this.menusPadres()) {
+      if (item.id) porId.set(item.id, item);
+    }
+
+    // Recorrer la cadena de ancestros del padre propuesto: si aparece el menú
+    // actual, asignarlo como padre crearía un ciclo.
+    const visitados = new Set<string>();
+    let actualId: string | null | undefined = parentId;
+    while (actualId && !visitados.has(actualId)) {
+      if (menu.id && actualId === menu.id) {
+        return 'El menú padre seleccionado es un submenú del menú actual; se generaría un ciclo jerárquico.';
+      }
+      visitados.add(actualId);
+      actualId = porId.get(actualId)?.parentMenuId ?? null;
+    }
+
+    return null;
+  }
+
   async upsertMenu(menu: IMenu) {
+    const errorJerarquia = this.validarJerarquiaMenu(menu);
+    if (errorJerarquia) {
+      this.toastr.error(errorJerarquia, 'Menú inválido');
+      return;
+    }
+
     this.guardando.set(true);
     try {
       if (!menu.id) await this.createMenu(menu);
@@ -255,6 +297,7 @@ export default class MenuPageComponent {
           { endpoint: 'auth/menus', metodoHttp: 'POST', body: payload },
           {
             onSuccess: () => {
+              void this.authService.refrescarAccesosActuales();
               this.fetchData();
               this.menuEdit.set({ ...emptyMenu });
               this.nuevoMenu.set(true);
@@ -291,6 +334,7 @@ export default class MenuPageComponent {
           { endpoint: 'auth/menus', metodoHttp: 'PUT', body: menu, params: { id: menu.id! } },
           {
             onSuccess: () => {
+              void this.authService.refrescarAccesosActuales();
               this.fetchData();
             }
           },
@@ -318,6 +362,7 @@ export default class MenuPageComponent {
           { endpoint: 'auth/menus', metodoHttp: 'DELETE', params: { id: menu.id! } },
           {
             onSuccess: () => {
+              void this.authService.refrescarAccesosActuales();
               this.fetchData();
               this.menuEdit.set({ ...emptyMenu });
               this.nuevoMenu.set(true);
