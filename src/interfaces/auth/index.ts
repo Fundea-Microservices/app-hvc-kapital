@@ -267,6 +267,8 @@ export interface IMenu {
   color: string;          // Color del ícono o del menú
   principal: boolean;     // Indica si es un menú principal
   activo: boolean;        // Indica si el menú está activo
+  parentMenuId?: string | null;
+  orden?: number;
 
   // Relaciones
   accesos?: IAcceso[];    // Lista de accesos asociados al menú

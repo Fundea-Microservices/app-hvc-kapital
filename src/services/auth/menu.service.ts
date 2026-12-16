@@ -20,7 +20,19 @@ export class MenuService extends HttpService {
     super(http);
   }
 
-  async getMenus({ page = 1, limit = 10, busqueda = '', principal, all = false }: { page?: number; limit?: number; busqueda?: string; principal?: boolean; all?: boolean } = {}): Promise<MenuListResponse | null> {
+  async getMenus({
+    page = 1,
+    limit = 10,
+    busqueda = '',
+    principal,
+    all = false,
+  }: {
+    page?: number;
+    limit?: number;
+    busqueda?: string;
+    principal?: boolean;
+    all?: boolean;
+  } = {}): Promise<MenuListResponse | null> {
     try {
       let params: any = { page, limit, busqueda };
       if (principal !== undefined) params.principal = principal;
@@ -47,12 +59,25 @@ export class MenuService extends HttpService {
     }
   }
 
-  async createMenu(menu: Omit<IMenu, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>): Promise<MenuResponse | null> {
+  async createMenu(
+    menu: Omit<IMenu, 'id' | 'created_at' | 'updated_at' | 'deleted_at'>
+  ): Promise<MenuResponse | null> {
     try {
-      const { label, descripcion, color, icono, pathApp, pathWeb, principal, activo } = menu;
-      const resp = await firstValueFrom(this.post<MenuResponse>(`${this.endpoints.menus}`, {
-        label, descripcion, color, icono, pathApp, pathWeb, principal, activo
-      }));
+      const { label, descripcion, color, icono, pathApp, pathWeb, principal, activo, parentMenuId, orden } = menu;
+      const payload = {
+        label,
+        descripcion,
+        color,
+        icono,
+        pathApp,
+        pathWeb,
+        principal,
+        activo,
+        parentMenuId: principal || !parentMenuId ? null : parentMenuId,
+        ...(orden !== undefined ? { orden } : {}),
+      };
+
+      const resp = await firstValueFrom(this.post<MenuResponse>(`${this.endpoints.menus}`, payload));
       if (resp.body?.success) {
         this.toastr.success(resp.body.message, 'Éxito');
         return resp.body;
@@ -68,10 +93,21 @@ export class MenuService extends HttpService {
 
   async updateMenu(menu: IMenu): Promise<MenuResponse | null> {
     try {
-      const { id, label, descripcion, color, icono, pathApp, pathWeb, principal, activo } = menu;
-      const resp = await firstValueFrom(this.put<MenuResponse>(`${this.endpoints.menus}/${id}`, {
-        label, descripcion, color, icono, pathApp, pathWeb, principal, activo
-      }));
+      const { id, label, descripcion, color, icono, pathApp, pathWeb, principal, activo, parentMenuId, orden } = menu;
+      const payload = {
+        label,
+        descripcion,
+        color,
+        icono,
+        pathApp,
+        pathWeb,
+        principal,
+        activo,
+        parentMenuId: principal || !parentMenuId ? null : parentMenuId,
+        ...(orden !== undefined ? { orden } : {}),
+      };
+
+      const resp = await firstValueFrom(this.put<MenuResponse>(`${this.endpoints.menus}/${id}`, payload));
       if (resp.body?.success) {
         this.toastr.success(resp.body.message, 'Éxito');
         return resp.body;

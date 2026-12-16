@@ -83,6 +83,18 @@ export class DynamicFiltersComponent {
     return this.cargando()[filtro.codigo] === true;
   }
 
+  /**
+   * Texto de la opción vacía de un `SELECT`.
+   *
+   * Los filtros de `MODULO` y `FUNCIONALIDAD` sin referencia listan todo el
+   * catálogo, así que la opción vacía lo dice explícitamente.
+   */
+  textoVacio(filtro: UiFiltro): string {
+    if (filtro.fuenteTipo === 'MODULO') return 'Todos los Módulos';
+    if (filtro.fuenteTipo === 'FUNCIONALIDAD') return 'Todas las Funcionalidades';
+    return filtro.etiqueta;
+  }
+
   habilitado(filtro: UiFiltro): boolean {
     return this.padreConValor(filtro, this.valores());
   }

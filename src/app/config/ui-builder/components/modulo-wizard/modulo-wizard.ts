@@ -2,13 +2,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   effect,
+  inject,
   input,
   output,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CustomIconComponent } from '../../../../shared/components/custom-icon/custom-icon.component';
+import { InfoTooltipComponent } from '../../../../shared/components/info-tooltip/info-tooltip';
+import { ModalGenericoComponent } from '../../../../shared/components/modal-generico/modal-generico';
 import { UiAccion } from '../../../dynamic-ui/models/dynamic-ui.models';
+import { DynamicUiService } from '../../../dynamic-ui/services/dynamic-ui.service';
 import {
   AMBITOS_BOTON_UI,
   FUENTES_FILTRO_UI,
@@ -22,6 +26,7 @@ import {
   TIPOS_PANTALLA_UI,
   UiIconoPermitido,
   UiMenuAdmin,
+  UiPantallaAdmin,
   UiPermisoAdmin,
   VARIANTES_BOTON_UI,
   ALINEACIONES_UI,
@@ -41,7 +46,29 @@ export interface PasoSolicitudGuardado {
   borrador: ModuloBorrador;
 }
 
+/** Estado del modal de inspección/edición de una columna. */
+export interface ColumnaModalState {
+  cuerpo: ModuloCuerpoBorrador;
+  columna: ModuloColumnaBorrador;
+  modo: 'ver' | 'editar';
+}
+
+/** Estado del modal de inspección/edición de una acción. */
+export interface AccionModalState {
+  accion: ModuloAccionBorrador;
+  modo: 'ver' | 'editar';
+}
+
+/** Estado del modal de inspección/edición de un botón. */
+export interface BotonModalState {
+  boton: ModuloBotonBorrador;
+  modo: 'ver' | 'editar';
+}
+
 const CODIGO_REGEX = /^[A-Za-z0-9_]+$/;
+
+/** Campos de auditoría que no se convierten en columnas automáticas. */
+const CAMPOS_AUDITORIA = new Set(['created_at', 'updated_at', 'deleted_at']);
 
 /**
  * Asistente de 5 pasos del constructor.
@@ -53,7 +80,7 @@ const CODIGO_REGEX = /^[A-Za-z0-9_]+$/;
 @Component({
   selector: 'app-modulo-wizard',
   standalone: true,
-  imports: [FormsModule, CustomIconComponent],
+  imports: [FormsModule, CustomIconComponent, InfoTooltipComponent, ModalGenericoComponent],
   templateUrl: './modulo-wizard.html',
   changeDetection: ChangeDetectionStrategy.Default,
 })
@@ -63,6 +90,7 @@ export class ModuloWizardComponent {
   /** Cambia cuando la página quiere reiniciar el asistente. */
   resetKey = input<string>('');
   menus = input<UiMenuAdmin[]>([]);
+  pantallas = input<UiPantallaAdmin[]>([]);
   iconos = input<UiIconoPermitido[]>([]);
   permisos = input<UiPermisoAdmin[]>([]);
   acciones = input<UiAccion[]>([]);
@@ -76,6 +104,20 @@ export class ModuloWizardComponent {
   paso = signal(1);
   mostrarErrores = signal(false);
   eliminarMenu = false;
+
+  /** Modales de inspección/edición (columnas, acciones y botones). */
+  columnaModal = signal<ColumnaModalState | null>(null);
+  accionModal = signal<AccionModalState | null>(null);
+  botonModal = signal<BotonModalState | null>(null);
+
+  private readonly dynamicUi = inject(DynamicUiService);
+
+  /** Campos descubiertos por cuerpo (clave del borrador → nombres de campo). */
+  private readonly camposDetectados = new Map<string, string[]>();
+  /** Mensaje del último descubrimiento de columnas por cuerpo. */
+  private readonly avisosColumnas = new Map<string, string>();
+  /** Cuerpos con una consulta de detección en curso. */
+  private readonly detectando = new Set<string>();
 
   private ultimaClave = '';
 
@@ -111,6 +153,14 @@ export class ModuloWizardComponent {
       this.paso.set(1);
       this.mostrarErrores.set(false);
       this.eliminarMenu = false;
+      this.camposDetectados.clear();
+      this.avisosColumnas.clear();
+      this.detectando.clear();
+      this.columnaModal.set(null);
+      this.accionModal.set(null);
+      this.botonModal.set(null);
+
+      if (!this.esEdicion) this.draft.pantalla.orden = this.ordenPantallaSugerido();
     });
   }
 
@@ -214,6 +264,8 @@ export class ModuloWizardComponent {
   }
 
   tocar(): void {
+    // El orden de la pantalla se asigna solo: es el último del mismo menú.
+    if (!this.esEdicion) this.draft.pantalla.orden = this.ordenPantallaSugerido();
     this.cambio.emit(structuredClone(this.draft));
   }
 
@@ -313,7 +365,11 @@ export class ModuloWizardComponent {
 
   /** El backend exige el ícono registrado y activo en `ui.UiIconoPermitido`. */
   iconoMenuRegistrado(): boolean {
-    const icono = this.draft.menu.icono.trim().toLowerCase();
+    return this.iconoRegistrado(this.draft.menu.icono);
+  }
+
+  private iconoRegistrado(nombre: string): boolean {
+    const icono = nombre.trim().toLowerCase();
     if (!icono) return true;
     return this.iconos().some(
       (item) => item.nombre.trim().toLowerCase() === icono && item.activo
@@ -343,6 +399,56 @@ export class ModuloWizardComponent {
     }
 
     return /^#[0-9a-f]{6}$/.test(color) ? color : null;
+  }
+
+  // ── Pantalla (paso 2) ─────────────────────────────────────────────────────
+
+  /**
+   * Orden que le corresponde a la pantalla: después de la última pantalla del
+   * mismo menú. Es de solo lectura en el asistente.
+   */
+  ordenPantallaSugerido(): number {
+    const menuId = this.draft.menu.menuId;
+    const propias = this.pantallas().filter(
+      (pantalla) => pantalla.menuId === menuId && pantalla.id !== this.draft.pantalla.id
+    );
+    const maximo = propias.reduce(
+      (max, pantalla) => Math.max(max, pantalla.orden ?? 0),
+      0
+    );
+    return maximo + 1;
+  }
+
+  ordenPantallaMostrado(): number {
+    return this.esEdicion ? this.draft.pantalla.orden : this.ordenPantallaSugerido();
+  }
+
+  /** Ícono que se dibuja en la vista previa del Paso 2. */
+  iconoPantallaPrevio(): string {
+    return (this.draft.pantalla.iconoOverride ?? '').trim() || this.iconoMenuPrevio();
+  }
+
+  alCambiarIconoPantalla(valor: string): void {
+    this.draft.pantalla.iconoOverride = valor.trim() ? valor : null;
+    this.tocar();
+  }
+
+  iconoPantallaRegistrado(): boolean {
+    return this.iconoRegistrado(this.draft.pantalla.iconoOverride ?? '');
+  }
+
+  /** Ícono que se dibuja en la vista previa de un botón del Paso 4. */
+  iconoBotonPrevio(boton: ModuloBotonBorrador): string {
+    return boton.icono.trim() || 'circle-dashed';
+  }
+
+  alCambiarIconoBoton(boton: ModuloBotonBorrador, valor: string): void {
+    boton.icono = valor;
+    this.tocar();
+  }
+
+  iconoBotonRegistrado(boton: ModuloBotonBorrador): boolean {
+    return this.iconoRegistrado(boton.icono);
   }
 
   // ── Cuerpos y columnas (paso 3) ───────────────────────────────────────────
@@ -410,8 +516,290 @@ export class ModuloWizardComponent {
   }
 
   quitarColumna(cuerpo: ModuloCuerpoBorrador, indice: number): void {
+    const columna = cuerpo.columnas[indice];
     cuerpo.columnas.splice(indice, 1);
+    if (columna && this.columnaModal()?.columna === columna) this.columnaModal.set(null);
     this.tocar();
+  }
+
+  // ── Descubrimiento de columnas (paso 3) ───────────────────────────────────
+
+  camposDeCuerpo(cuerpo: ModuloCuerpoBorrador): string[] {
+    return this.camposDetectados.get(cuerpo.clave) ?? [];
+  }
+
+  avisoColumnas(cuerpo: ModuloCuerpoBorrador): string {
+    return this.avisosColumnas.get(cuerpo.clave) ?? '';
+  }
+
+  detectandoColumnas(cuerpo: ModuloCuerpoBorrador): boolean {
+    return this.detectando.has(cuerpo.clave);
+  }
+
+  /** Detecta al salir del endpoint solo si el cuerpo aún no tiene columnas. */
+  detectarColumnasSiVacio(cuerpo: ModuloCuerpoBorrador): void {
+    if (cuerpo.columnas.length === 0) void this.detectarColumnas(cuerpo);
+  }
+
+  /**
+   * Consulta el endpoint del cuerpo y crea las columnas que falten.
+   * Los campos `*Id` se crean directamente con origen `LOOKUP`.
+   */
+  async detectarColumnas(cuerpo: ModuloCuerpoBorrador): Promise<void> {
+    const endpoint = cuerpo.endpointDatos.trim();
+    if (!endpoint) {
+      this.avisosColumnas.set(
+        cuerpo.clave,
+        'Indique el endpoint de datos antes de detectar columnas.'
+      );
+      return;
+    }
+    if (this.detectando.has(cuerpo.clave)) return;
+
+    this.detectando.add(cuerpo.clave);
+
+    try {
+      const filas = await this.dynamicUi.muestrearEndpoint(endpoint, cuerpo.metodoDatos);
+      if (filas.length === 0) {
+        this.avisosColumnas.set(
+          cuerpo.clave,
+          'El endpoint no devolvió filas: agregue las columnas manualmente.'
+        );
+        return;
+      }
+
+      const campos = Object.keys(filas[0] ?? {});
+      this.camposDetectados.set(cuerpo.clave, campos);
+
+      if (!cuerpo.campoIdFila && campos.includes('id')) cuerpo.campoIdFila = 'id';
+      if (!cuerpo.campoTotal) cuerpo.campoTotal = 'metadata.total';
+
+      const creadas = this.generarColumnas(cuerpo, campos, filas[0] ?? {});
+      const lookups = creadas.filter((columna) => columna.origen === 'LOOKUP');
+
+      this.avisosColumnas.set(
+        cuerpo.clave,
+        lookups.length > 0
+          ? `Se detectaron ${campos.length} campos y se crearon ${creadas.length} columnas. ${lookups.length} campo(s) *Id se crearon como LOOKUP: complete la referencia como CATALOGO.campo (p. ej. FUNCIONALIDADES.nombre).`
+          : `Se detectaron ${campos.length} campos y se crearon ${creadas.length} columnas.`
+      );
+
+      this.tocar();
+    } finally {
+      this.detectando.delete(cuerpo.clave);
+    }
+  }
+
+  /** Crea columnas para los campos nuevos; los `*Id` nacen como LOOKUP. */
+  private generarColumnas(
+    cuerpo: ModuloCuerpoBorrador,
+    campos: string[],
+    muestra: Record<string, unknown>
+  ): ModuloColumnaBorrador[] {
+    const existentes = new Set(
+      cuerpo.columnas
+        .map((columna) => columna.campoCodigo.trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const creadas: ModuloColumnaBorrador[] = [];
+
+    for (const campo of campos) {
+      if (campo === 'id' || CAMPOS_AUDITORIA.has(campo)) continue;
+      if (existentes.has(campo.toLowerCase())) continue;
+
+      const esLookup = /Id$/.test(campo) && campo.length > 2;
+      const tipoDato = esLookup ? 'TEXTO' : this.tipoDatoDe(campo, muestra[campo]);
+
+      creadas.push({
+        clave: nuevaClave('columna'),
+        codigo: this.codigoDeCampo(campo),
+        etiqueta: this.etiquetaDeCampo(campo),
+        origen: esLookup ? 'LOOKUP' : 'CAMPO',
+        campoCodigo: campo,
+        lookupRef: esLookup ? campo.slice(0, -2) : '',
+        tipoDato,
+        alineacion: this.alineacionDe(tipoDato),
+        anchoPx: tipoDato === 'BOOLEAN_SWITCH' ? 80 : null,
+        permisoId: null,
+        orden: cuerpo.columnas.length + creadas.length + 1,
+        visible: true,
+        activo: true,
+      });
+    }
+
+    cuerpo.columnas.push(...creadas);
+    return creadas;
+  }
+
+  private codigoDeCampo(campo: string): string {
+    return campo
+      .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+      .replace(/[^A-Za-z0-9]+/g, '_')
+      .toUpperCase();
+  }
+
+  private etiquetaDeCampo(campo: string): string {
+    const palabras = campo
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/[_-]+/g, ' ')
+      .trim()
+      .split(/\s+/);
+
+    return palabras
+      .map((palabra, indice) =>
+        indice === 0
+          ? palabra.charAt(0).toUpperCase() + palabra.slice(1)
+          : palabra.toLowerCase()
+      )
+      .join(' ');
+  }
+
+  private tipoDatoDe(
+    campo: string,
+    valor: unknown
+  ): ModuloColumnaBorrador['tipoDato'] {
+    if (typeof valor === 'boolean') return 'BOOLEAN_SWITCH';
+    if (typeof valor === 'number') return 'NUMERO';
+    if (typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(valor)) return 'FECHA';
+    if (campo.toLowerCase() === 'codigo') return 'CODIGO';
+    return 'TEXTO';
+  }
+
+  private alineacionDe(
+    tipoDato: ModuloColumnaBorrador['tipoDato']
+  ): ModuloColumnaBorrador['alineacion'] {
+    if (tipoDato === 'BOOLEAN_SWITCH') return 'CENTRO';
+    if (tipoDato === 'NUMERO' || tipoDato === 'MONEDA') return 'DER';
+    return 'IZQ';
+  }
+
+  /** Ajusta alineación y ancho a valores coherentes con el tipo de dato. */
+  alCambiarTipoDato(
+    columna: ModuloColumnaBorrador,
+    tipoDato: ModuloColumnaBorrador['tipoDato']
+  ): void {
+    columna.tipoDato = tipoDato;
+    columna.alineacion = this.alineacionDe(tipoDato);
+    if (tipoDato === 'BOOLEAN_SWITCH') columna.anchoPx = columna.anchoPx ?? 80;
+    this.tocar();
+  }
+
+  cambiarCampoIdFila(cuerpo: ModuloCuerpoBorrador, campo: string): void {
+    cuerpo.campoIdFila = campo;
+    this.tocar();
+  }
+
+  // ── Orden por defecto (paso 3) ────────────────────────────────────────────
+
+  campoOrdenPorDefecto(cuerpo: ModuloCuerpoBorrador): string {
+    return (cuerpo.ordenPorDefecto || '').split(':')[0] ?? '';
+  }
+
+  direccionOrdenPorDefecto(cuerpo: ModuloCuerpoBorrador): 'asc' | 'desc' {
+    return (cuerpo.ordenPorDefecto || '').split(':')[1] === 'desc' ? 'desc' : 'asc';
+  }
+
+  cambiarCampoOrden(cuerpo: ModuloCuerpoBorrador, campo: string): void {
+    cuerpo.ordenPorDefecto = campo
+      ? `${campo}:${this.direccionOrdenPorDefecto(cuerpo)}`
+      : '';
+    this.tocar();
+  }
+
+  alternarDireccionOrden(cuerpo: ModuloCuerpoBorrador): void {
+    const campo = this.campoOrdenPorDefecto(cuerpo);
+    if (!campo) return;
+    const direccion = this.direccionOrdenPorDefecto(cuerpo) === 'desc' ? 'asc' : 'desc';
+    cuerpo.ordenPorDefecto = `${campo}:${direccion}`;
+    this.tocar();
+  }
+
+  /** Mantiene `orden` en 1 o más al editarlo a mano. */
+  cambiarOrden(item: { orden: number }, valor: number | string): void {
+    const numero = Math.floor(Number(valor));
+    item.orden = Number.isFinite(numero) && numero >= 1 ? numero : 1;
+    this.tocar();
+  }
+
+  // ── Modales de columnas, acciones y botones ───────────────────────────────
+
+  abrirColumna(
+    cuerpo: ModuloCuerpoBorrador,
+    columna: ModuloColumnaBorrador,
+    modo: 'ver' | 'editar'
+  ): void {
+    this.columnaModal.set({ cuerpo, columna, modo });
+  }
+
+  cerrarColumna(): void {
+    this.columnaModal.set(null);
+  }
+
+  abrirAccion(accion: ModuloAccionBorrador, modo: 'ver' | 'editar'): void {
+    this.accionModal.set({ accion, modo });
+  }
+
+  cerrarAccion(): void {
+    this.accionModal.set(null);
+  }
+
+  abrirBoton(boton: ModuloBotonBorrador, modo: 'ver' | 'editar'): void {
+    this.botonModal.set({ boton, modo });
+  }
+
+  cerrarBoton(): void {
+    this.botonModal.set(null);
+  }
+
+  resumenColumna(columna: ModuloColumnaBorrador): Array<{ etiqueta: string; valor: string }> {
+    return [
+      { etiqueta: 'Código', valor: columna.codigo || '—' },
+      { etiqueta: 'Etiqueta', valor: columna.etiqueta || '—' },
+      { etiqueta: 'Origen', valor: columna.origen },
+      { etiqueta: 'Campo', valor: columna.campoCodigo || '—' },
+      { etiqueta: 'Lookup', valor: columna.lookupRef || '—' },
+      { etiqueta: 'Tipo de dato', valor: columna.tipoDato },
+      { etiqueta: 'Alineación', valor: columna.alineacion },
+      { etiqueta: 'Ancho', valor: columna.anchoPx ? `${columna.anchoPx}px` : 'Automático' },
+      { etiqueta: 'Orden', valor: String(columna.orden) },
+      { etiqueta: 'Permiso', valor: this.nombrePermiso(columna.permisoId) },
+      { etiqueta: 'Visible', valor: columna.visible ? 'Sí' : 'No' },
+      { etiqueta: 'Activo', valor: columna.activo ? 'Sí' : 'No' },
+    ];
+  }
+
+  resumenAccion(accion: ModuloAccionBorrador): Array<{ etiqueta: string; valor: string }> {
+    return [
+      { etiqueta: 'Código', valor: accion.codigo || '—' },
+      { etiqueta: 'Tipo', valor: accion.tipo },
+      { etiqueta: 'Ejecución', valor: accion.ejecucion },
+      { etiqueta: 'Descripción', valor: accion.descripcion || '—' },
+      { etiqueta: 'Manejador', valor: accion.manejadorCodigo || '—' },
+      { etiqueta: 'Endpoint', valor: accion.endpoint || '—' },
+      { etiqueta: 'Método', valor: accion.metodoHttp || '—' },
+      { etiqueta: 'Activo', valor: accion.activo ? 'Sí' : 'No' },
+    ];
+  }
+
+  resumenBoton(boton: ModuloBotonBorrador): Array<{ etiqueta: string; valor: string }> {
+    const accion = this.accionesSeleccionables.find(
+      (opcion) => opcion.valor === this.valorAccion(boton)
+    );
+
+    return [
+      { etiqueta: 'Código', valor: boton.codigo || '—' },
+      { etiqueta: 'Etiqueta', valor: boton.etiqueta || '—' },
+      { etiqueta: 'Acción', valor: accion?.etiqueta ?? 'Sin acción' },
+      { etiqueta: 'Ícono', valor: boton.icono || 'Sin ícono' },
+      { etiqueta: 'Variante', valor: boton.variante },
+      { etiqueta: 'Ámbito', valor: boton.ambito },
+      { etiqueta: 'Orden', valor: String(boton.orden) },
+      { etiqueta: 'Permiso', valor: this.nombrePermiso(boton.permisoId) },
+      { etiqueta: 'Tooltip', valor: boton.tooltip || '—' },
+      { etiqueta: 'Visible', valor: boton.visible ? 'Sí' : 'No' },
+      { etiqueta: 'Solo escritorio', valor: boton.soloEscritorio ? 'Sí' : 'No' },
+      { etiqueta: 'Activo', valor: boton.activo ? 'Sí' : 'No' },
+    ];
   }
 
   // ── Acciones y botones (paso 4) ───────────────────────────────────────────
@@ -472,6 +860,7 @@ export class ModuloWizardComponent {
     }
 
     this.draft.acciones.splice(indice, 1);
+    if (this.accionModal()?.accion === accion) this.accionModal.set(null);
     this.tocar();
   }
 
@@ -498,7 +887,9 @@ export class ModuloWizardComponent {
   }
 
   quitarBoton(indice: number): void {
+    const boton = this.draft.botones[indice];
     this.draft.botones.splice(indice, 1);
+    if (boton && this.botonModal()?.boton === boton) this.botonModal.set(null);
     this.tocar();
   }
 
@@ -545,6 +936,52 @@ export class ModuloWizardComponent {
   /** Filtros que pueden ser padre de `filtro`. */
   filtrosPadre(filtro: ModuloFiltroBorrador): ModuloFiltroBorrador[] {
     return this.draft.filtros.filter((otro) => otro.clave !== filtro.clave);
+  }
+
+  /**
+   * Texto de ayuda de `fuenteRef` según la fuente.
+   *
+   * `MODULO` y `FUNCIONALIDAD` sin referencia listan todos los registros: es
+   * un valor por defecto del frontend y no requiere cambios en el backend.
+   */
+  fuenteRefPlaceholder(filtro: ModuloFiltroBorrador): string {
+    switch (filtro.fuenteTipo) {
+      case 'MODULO':
+        return 'Todos los Módulos';
+      case 'FUNCIONALIDAD':
+        return 'Todas las Funcionalidades';
+      case 'CATALOGO':
+        return 'Código del catálogo (p. ej. SUCURSALES)';
+      case 'ENDPOINT':
+        return '/ruta/del/endpoint';
+      case 'DEPENDIENTE':
+        return '/ruta/dependiente';
+      default:
+        return '';
+    }
+  }
+
+  /** `MODULO`/`FUNCIONALIDAD` no exigen `fuenteRef`: vacío = todos. */
+  fuenteRefOpcional(filtro: ModuloFiltroBorrador): boolean {
+    return filtro.fuenteTipo === 'MODULO' || filtro.fuenteTipo === 'FUNCIONALIDAD';
+  }
+
+  /** Texto del `app-info-tooltip` junto a la fuente del filtro. */
+  textoFuenteFiltro(filtro: ModuloFiltroBorrador): string {
+    switch (filtro.fuenteTipo) {
+      case 'MODULO':
+        return 'Sin referencia se listan Todos los Módulos. Es un valor por defecto del frontend: no altera el backend.';
+      case 'FUNCIONALIDAD':
+        return 'Sin referencia se listan Todas las Funcionalidades. Es un valor por defecto del frontend: no altera el backend.';
+      case 'CATALOGO':
+        return 'Código del catálogo; las opciones se leen de /catalogos/codigo/:codigo/opciones.';
+      case 'ENDPOINT':
+        return 'Ruta relativa (sin /v1) que devuelve las opciones del filtro.';
+      case 'DEPENDIENTE':
+        return 'Ruta que recibe el valor del filtro padre como parámetro de consulta.';
+      default:
+        return '';
+    }
   }
 
   // ── Validaciones ──────────────────────────────────────────────────────────

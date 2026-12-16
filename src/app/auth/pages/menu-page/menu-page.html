@@ -211,7 +211,8 @@
             </div>
             <div class="p-4 overflow-y-auto">
                 <app-upsert-menu [menu]="menuEdit()" [nuevo]="nuevoMenu()" [key]="formKey()"
-                    [esMenuPrincipal]="esMenuPrincipal()" [isLoading]="guardando()" (save)="upsertMenu($event)" (cancel)="closeModal()" />
+                    [esMenuPrincipal]="esMenuPrincipal()" [parentMenus]="menusPadresDisponibles()"
+                    [isLoading]="guardando()" (save)="upsertMenu($event)" (cancel)="closeModal()" />
             </div>
         </div>
     </div>
