@@ -1,5 +1,15 @@
 <div class="min-h-screen w-full flex flex-col p-4 bg-primary-dark">
 
+  <!-- Distintivo de ambiente: solo en desarrollo y testing; en producción no se muestra nada -->
+  @switch (envName) {
+    @case ('development') {
+      <div class="env-badge env-badge--development" role="status">AMBIENTE DESARROLLO</div>
+    }
+    @case ('testing') {
+      <div class="env-badge env-badge--testing" role="status">AMBIENTE TESTING</div>
+    }
+  }
+
   <!-- Main Content -->
   <div class="main-container flex grow items-center justify-center p-4">
 
