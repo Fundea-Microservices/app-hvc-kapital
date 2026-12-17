@@ -7,6 +7,8 @@ import { ApiResponse } from '../../interfaces/api-response';
 import { IAcceso, ILogin, IUsuario, MetodoAutenticacionEnum } from '../../interfaces/auth';
 import { environment } from '../../environments/environment';
 import { Router } from '@angular/router';
+import { AccesoService } from './acceso.service';
+import { DynamicUiService } from '../../app/config/dynamic-ui/services/dynamic-ui.service';
 
 type LoginResponse = ApiResponse<ILogin>;
 
@@ -22,6 +24,12 @@ export class AuthService extends HttpService {
   public static readonly MSG_SESION_EXPIRADA = 'Su sesión ha expirado. Por favor inicie sesión nuevamente para continuar.';
 
   private readonly router = inject(Router);
+  private readonly accesoService = inject(AccesoService);
+  private readonly dynamicUiService = inject(DynamicUiService);
+
+  /** Se incrementa cuando cambian los menús para que las vistas dinámicas refresquen su configuración. */
+  private readonly _menuVersion = signal(0);
+  public menuVersion = this._menuVersion.asReadonly();
 
   /** Evita cierres de sesión y toasts duplicados cuando varias peticiones fallan a la vez */
   private cerrandoSesion = false;
@@ -124,6 +132,26 @@ export class AuthService extends HttpService {
     this._accesosLoading.set(loading);
   }
 
+  /**
+   * Recarga desde el backend los accesos del rol del usuario actual y notifica
+   * a las vistas dinámicas que los menús cambiaron (sidebar y breadcrumb).
+   */
+  async refrescarAccesosActuales(): Promise<void> {
+    const user = this.getUserStorage();
+    const rolId = user?.rolId || user?.rol?.id || '';
+    if (rolId) {
+      try {
+        const resp = await this.accesoService.getAccesosByRol(rolId);
+        if (resp?.success && resp.data) {
+          this.updateAccesos(resp.data);
+        }
+      } catch {
+        // El servicio ya notifica el error; se mantienen los accesos actuales.
+      }
+    }
+    this._menuVersion.update((v) => v + 1);
+  }
+
   get token(): string | null {
     return localStorage.getItem('token');
   }
@@ -147,13 +175,17 @@ export class AuthService extends HttpService {
           const user = resp.body.data.user;
           await this.fetchAndApplyUserPhoto(user);
         }
+        // Cada sesión debe resolver la configuración UI desde el backend,
+        // sin reutilizar la caché de un usuario anterior.
+        this.dynamicUiService.invalidarCache();
         return resp.body;
       }
       return null;
     } catch (error: any) {
       console.log("🚀 ~ UsuariosService ~ login ~ error:", error)
-      this.toastr.error(error?.error?.message || 'Error al iniciar sesión', 'Error');
-      return null;
+      const message = error?.error?.message || 'Error al iniciar sesión';
+      this.toastr.error(message, 'Error');
+      return { success: false, statusCode: error?.status, message } as LoginResponse;
     }
   }
 
@@ -248,6 +280,7 @@ export class AuthService extends HttpService {
     this._user.set(this.loadUserFromStorage());
     this._accesos.set(this.loadAccesosFromStorage());
     this._accesosLoading.set(false);
+    this.dynamicUiService.invalidarCache();
   }
 
   /**

@@ -8,7 +8,11 @@ export const environment = {
     // Localmente apunta al API de desarrollo, por eso se marca como tal.
     envName: 'development',
     path: API_URL,
-    apiPath: (API_URL) + 'dev',
+    apiPath: (API_URL) + 'v1',
     tokenCheckInterval: 5,  // minutos
     diasAtrasMovimientos: 1,
+    /** Activación del Frontend Dinámico: 'estatico' | 'hibrido' | 'dinamico'. */
+    uiDinamica: {
+        modo: 'hibrido' as 'estatico' | 'hibrido' | 'dinamico',
+    },
 };

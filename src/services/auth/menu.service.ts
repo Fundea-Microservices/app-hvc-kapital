@@ -1,10 +1,11 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { HttpService } from '../HttpService';
 import { firstValueFrom } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
 import { ApiResponse } from '../../interfaces/api-response';
 import { IMenu } from '../../interfaces/auth';
+import { AuthService } from './auth.service';
 
 // Tipos de respuesta
 export type MenuResponse = ApiResponse<IMenu>;
@@ -15,6 +16,8 @@ export class MenuService extends HttpService {
   private readonly endpoints = {
     menus: '/auth/menus',
   };
+
+  private readonly authService = inject(AuthService);
 
   constructor(http: HttpClient, private toastr: ToastrService) {
     super(http);
@@ -80,6 +83,7 @@ export class MenuService extends HttpService {
       const resp = await firstValueFrom(this.post<MenuResponse>(`${this.endpoints.menus}`, payload));
       if (resp.body?.success) {
         this.toastr.success(resp.body.message, 'Éxito');
+        await this.authService.refrescarAccesosActuales();
         return resp.body;
       }
       return null;
@@ -110,6 +114,7 @@ export class MenuService extends HttpService {
       const resp = await firstValueFrom(this.put<MenuResponse>(`${this.endpoints.menus}/${id}`, payload));
       if (resp.body?.success) {
         this.toastr.success(resp.body.message, 'Éxito');
+        await this.authService.refrescarAccesosActuales();
         return resp.body;
       }
       return null;
@@ -126,6 +131,7 @@ export class MenuService extends HttpService {
       const resp = await firstValueFrom(this.delete<MenuResponse>(`${this.endpoints.menus}/${menuId}`));
       if (resp.body?.success) {
         this.toastr.success(resp.body.message, 'Éxito');
+        await this.authService.refrescarAccesosActuales();
         return resp.body;
       }
       return null;

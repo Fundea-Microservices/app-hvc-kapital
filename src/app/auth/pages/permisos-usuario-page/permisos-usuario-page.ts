@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
@@ -14,6 +14,7 @@ import {
   IUsuario,
 } from '../../../../interfaces/auth';
 import { IPagination } from '../../../../interfaces/shared';
+import { UiCuerpo } from '../../../config/dynamic-ui/models/dynamic-ui.models';
 
 /** Contexto HTTP que se reintenta vía POST /auth/usuarios/ejecutar-con-autorizacion. */
 interface Contexto428 {
@@ -44,6 +45,9 @@ interface Contexto428 {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class PermisosUsuarioPageComponent {
+  cuerpo = input<UiCuerpo | null>(null);
+  readonly embebido = computed(() => this.cuerpo() !== null);
+
   private usuariosService = inject(UsuariosService);
   private permisoUsuarioService = inject(PermisoUsuarioService);
   private toastr = inject(ToastrService);

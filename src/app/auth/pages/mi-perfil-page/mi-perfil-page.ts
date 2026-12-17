@@ -6,7 +6,7 @@ import { UpsertUsuarioComponent } from '../../components/upsert-usuario/upsert-u
 import { TimezoneDatePipe } from '../../../shared/pipes/timezone-date.pipe';
 import { UsuariosService } from '../../../../services/auth/usuarios.service';
 import { RolService } from '../../../../services/auth/rol.service';
-import { PuestoService } from '../../../../services/auth/puesto.service';
+import { EstructuraOrganizacionalService } from '../../../../services/config/estructura-organizacional.service';
 import { IRol, IPuesto, IUpdateMiPerfil } from '../../../../interfaces/auth';
 
 @Component({
@@ -21,7 +21,7 @@ export default class MiPerfilPageComponent {
   private auth = inject(AuthService);
   private usuariosService = inject(UsuariosService);
   private rolService = inject(RolService);
-  private puestoService = inject(PuestoService);
+  private estructuraService = inject(EstructuraOrganizacionalService);
 
   user = this.auth.user; // signal readonly
   isEditing = signal(false);
@@ -50,10 +50,18 @@ export default class MiPerfilPageComponent {
     // Cargar roles y puestos para el modal de edición del perfil
     const [r, p] = await Promise.all([
       this.rolService.getRoles({ all: true }),
-      this.puestoService.getPuestos({ all: true })
+      this.estructuraService.listar({ todos: true, activo: true })
     ]);
     if (r?.success) this.roles.set(r.data || []);
-    if (p?.success) this.puestos.set(p.data || []);
+    if (p?.success) {
+      this.puestos.set(
+        (p.data || []).map((puesto) => ({
+          id: puesto.id,
+          codigo: puesto.codigo,
+          nombre: `${puesto.codigo} · ${puesto.nombre}`,
+        }))
+      );
+    }
   }
 
   onChangePhotoClick() {

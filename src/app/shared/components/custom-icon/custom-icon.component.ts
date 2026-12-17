@@ -24,7 +24,15 @@ export class CustomIconComponent {
   // Color primario de la paleta HVC Kapital como valor por defecto
   private readonly DEFAULT_COLOR = 'var(--hvc-primary-dark)'; // Azul Oscuro #071737
 
-  normalizedName = computed(() => (this.name() || '').toLowerCase().trim());
+  // Alias de íconos renombrados en versiones recientes de Lucide.
+  private readonly iconAliases: Record<string, string> = {
+    warning: 'triangle-alert',
+  };
+
+  normalizedName = computed(() => {
+    const raw = (this.name() || '').toLowerCase().trim();
+    return this.iconAliases[raw] ?? raw;
+  });
   iconExists = computed(() => !!this.normalizedName());
   
   // Computed que retorna el color efectivo (input o por defecto)

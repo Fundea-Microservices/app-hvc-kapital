@@ -2,14 +2,16 @@
   <table class="gc-table min-w-full text-left">
     <thead>
       <tr>
-        <th class="gc-th w-12">#</th>
+        @if (!tieneColumnaIndice()) {
+          <th class="gc-th w-12">#</th>
+        }
 
         @for (columna of columnas(); track columna.id) {
           <th class="gc-th" [class.gc-th--left]="columna.alineacion === 'IZQ'"
             [style.width.px]="columna.anchoPx || null">{{ columna.etiqueta }}</th>
         }
 
-        @if (hayAcciones()) {
+        @if (hayAcciones() && !tieneColumnaAcciones()) {
           <th class="gc-th">Acciones</th>
         }
       </tr>
@@ -29,51 +31,78 @@
         </tr>
       } @else {
         @for (fila of filas(); track $index; let i = $index) {
-          <tr>
-            <td class="px-2 py-2 text-center tabular-nums">{{ indiceFila(i) }}</td>
+          <tr [class.opacity-60]="filaInactiva(fila)">
+            @if (!tieneColumnaIndice()) {
+              <td class="px-2 py-2 text-center tabular-nums">{{ indiceFila(i) }}</td>
+            }
 
             @for (columna of columnas(); track columna.id) {
               <td class="px-2 py-2" [class]="alineacion(columna)">
-                @switch (columna.tipoDato) {
-                  @case ('BOOLEAN_SWITCH') {
-                    <label class="relative inline-block w-9 h-5 cursor-pointer">
-                      <input type="checkbox" class="peer sr-only"
-                        [checked]="!!valor(fila, columna)"
-                        [attr.aria-label]="columna.etiqueta"
-                        (change)="alternarFila(columna, fila, $any($event.target).checked)">
-                      <span class="absolute inset-0 rounded-full transition-colors bg-gray-light
-                        peer-checked:bg-accent-gold peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
-                      <span class="absolute top-0.5 left-0.5 size-4 bg-white rounded-full shadow
-                        transition-transform peer-checked:translate-x-4"></span>
-                    </label>
-                  }
-                  @case ('BADGE') {
-                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[0.7rem] font-medium bg-accent-gold/20 text-primary-dark">
-                      {{ textoCelda(fila, columna) }}
-                    </span>
-                  }
-                  @case ('CODIGO') {
-                    <span class="font-mono text-xs">{{ textoCelda(fila, columna) }}</span>
-                  }
-                  @default {
-                    <span [class.font-medium]="columna.orden <= 2">{{ textoCelda(fila, columna) }}</span>
+                @if (columna.origen === 'INDICE') {
+                  <span class="tabular-nums">{{ indiceFila(i) }}</span>
+                } @else if (columna.origen === 'ACCIONES') {
+                  <div class="inline-flex items-center gap-1">
+                    @for (boton of botonesVisibles(fila); track boton.id) {
+                      <button type="button"
+                        [class]="'px-2 py-1 rounded text-xs transition ' + claseBoton(boton) + (boton.soloEscritorio ? ' max-sm:hidden' : '')"
+                        [attr.title]="boton.tooltip || boton.etiqueta"
+                        [attr.aria-label]="boton.etiqueta"
+                        (click)="ejecutar(boton, fila)">
+                        @if (boton.icono) {
+                          <app-custom-icon [name]="boton.icono" [size]="16"
+                            [color]="boton.variante === 'PRIMARY' || boton.variante === 'DANGER' ? '#ffffff' : ''"></app-custom-icon>
+                        } @else {
+                          {{ boton.etiqueta }}
+                        }
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  @switch (columna.tipoDato) {
+                    @case ('BOOLEAN_SWITCH') {
+                      <label class="relative inline-block w-9 h-5"
+                        [class.cursor-pointer]="!switchBloqueado(fila, columna)"
+                        [class.cursor-not-allowed]="switchBloqueado(fila, columna)"
+                        [class.opacity-60]="switchBloqueado(fila, columna)">
+                        <input type="checkbox" class="peer sr-only"
+                          [checked]="!!valor(fila, columna)"
+                          [disabled]="switchBloqueado(fila, columna)"
+                          [attr.aria-label]="columna.etiqueta"
+                          (change)="alternarFila(columna, fila, $any($event.target).checked)">
+                        <span class="absolute inset-0 rounded-full transition-colors bg-gray-light
+                          peer-checked:bg-accent-gold peer-focus:outline-none peer-focus:ring-2 ring-primary"></span>
+                        <span class="absolute top-0.5 left-0.5 size-4 bg-white rounded-full shadow
+                          transition-transform peer-checked:translate-x-4"></span>
+                      </label>
+                    }
+                    @case ('BADGE') {
+                      <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[0.7rem] font-medium bg-accent-gold/20 text-primary-dark">
+                        {{ textoCelda(fila, columna) }}
+                      </span>
+                    }
+                    @case ('CODIGO') {
+                      <span class="font-mono text-xs">{{ textoCelda(fila, columna) }}</span>
+                    }
+                    @default {
+                      <span [class.font-medium]="columna.orden <= 2">{{ textoCelda(fila, columna) }}</span>
+                    }
                   }
                 }
               </td>
             }
 
-            @if (hayAcciones()) {
+            @if (hayAcciones() && !tieneColumnaAcciones()) {
               <td class="px-2 py-2 text-center whitespace-nowrap">
                 <div class="inline-flex items-center gap-1">
-                  @for (boton of botonesFila(); track boton.id) {
+                  @for (boton of botonesVisibles(fila); track boton.id) {
                     <button type="button"
-                      [class]="'px-2 py-1 rounded text-xs transition ' + claseBoton(boton)"
+                      [class]="'px-2 py-1 rounded text-xs transition ' + claseBoton(boton) + (boton.soloEscritorio ? ' max-sm:hidden' : '')"
                       [attr.title]="boton.tooltip || boton.etiqueta"
                       [attr.aria-label]="boton.etiqueta"
                       (click)="ejecutar(boton, fila)">
                       @if (boton.icono) {
                         <app-custom-icon [name]="boton.icono" [size]="16"
-                          [color]="boton.variante === 'SECONDARY' ? '' : '#ffffff'"></app-custom-icon>
+                          [color]="boton.variante === 'PRIMARY' || boton.variante === 'DANGER' ? '#ffffff' : ''"></app-custom-icon>
                       } @else {
                         {{ boton.etiqueta }}
                       }

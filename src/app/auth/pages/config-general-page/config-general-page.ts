@@ -5,6 +5,7 @@ import {
   OnInit,
   computed,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,6 +38,7 @@ import {
   construirDiffs,
   etiquetaOpcion,
 } from '../../utils/config-general.utils';
+import { UiCuerpo } from '../../../config/dynamic-ui/models/dynamic-ui.models';
 
 @Component({
   selector: 'app-config-general-page',
@@ -54,6 +56,9 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class ConfigGeneralPageComponent implements OnInit {
+  cuerpo = input<UiCuerpo | null>(null);
+  readonly embebido = computed(() => this.cuerpo() !== null);
+
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toastr = inject(ToastrService);

@@ -527,6 +527,7 @@ export default class UiBuilderPageComponent implements OnInit {
         'Éxito'
       );
       this.dynamicUi.invalidarCache();
+      await this.authService.refrescarAccesosActuales();
       await this.refrescarCatalogos();
       await this.seleccionarPantalla(resultado.data.pantalla.id);
     } catch (error: unknown) {
@@ -537,6 +538,7 @@ export default class UiBuilderPageComponent implements OnInit {
         params: esEdicion ? { pantallaId: this.pantallaId() as string } : undefined,
         onSuccess: () => {
           this.dynamicUi.invalidarCache();
+          void this.authService.refrescarAccesosActuales();
           void this.recargarPorCodigo(codigo);
         },
       });
@@ -564,6 +566,7 @@ export default class UiBuilderPageComponent implements OnInit {
       await this.servicio.eliminarModulo(pantallaId, eliminarMenu);
       this.toastr.success('Módulo eliminado.', 'Éxito');
       this.dynamicUi.invalidarCache();
+      await this.authService.refrescarAccesosActuales();
       await this.refrescarCatalogos();
       this.nuevaPantalla();
     } catch (error: unknown) {
@@ -573,6 +576,7 @@ export default class UiBuilderPageComponent implements OnInit {
         params: { pantallaId },
         onSuccess: () => {
           this.dynamicUi.invalidarCache();
+          void this.authService.refrescarAccesosActuales();
           void this.refrescarYLimpiar();
         },
       });

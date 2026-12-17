@@ -9,19 +9,15 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CustomIconComponent } from '../../../../shared/components/custom-icon/custom-icon.component';
-import { InfoTooltipComponent } from '../../../../shared/components/info-tooltip/info-tooltip';
 import { ModalGenericoComponent } from '../../../../shared/components/modal-generico/modal-generico';
 import { UiAccion } from '../../../dynamic-ui/models/dynamic-ui.models';
 import { DynamicUiService } from '../../../dynamic-ui/services/dynamic-ui.service';
 import {
   AMBITOS_BOTON_UI,
-  FUENTES_FILTRO_UI,
   LAYOUTS_PANTALLA_UI,
   METODOS_HTTP_UI,
-  OPERADORES_FILTRO_UI,
   ORIGENES_COLUMNA_UI,
   TIPOS_ACCION_UI,
-  TIPOS_CONTROL_UI,
   TIPOS_DATO_UI,
   TIPOS_PANTALLA_UI,
   UiIconoPermitido,
@@ -31,6 +27,7 @@ import {
   VARIANTES_BOTON_UI,
   ALINEACIONES_UI,
 } from '../../models/ui-builder.models';
+import { FiltrosEditorComponent } from '../filtros-editor/filtros-editor';
 import {
   crearModuloVacio,
   ModuloAccionBorrador,
@@ -67,8 +64,38 @@ export interface BotonModalState {
 
 const CODIGO_REGEX = /^[A-Za-z0-9_]+$/;
 
+/** Referencia a catálogo: `CATALOGO.campo` o `CATALOGO.campo+campo`. */
+const LOOKUP_CATALOGO_REGEX =
+  /^[A-Z][A-Z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*(?:\+[A-Za-z_][A-Za-z0-9_]*)?$/;
+/** Ruta dentro de la fila: `relacion.campo` o `relacion.campo+campo`. */
+const LOOKUP_RUTA_REGEX =
+  /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+(?:\+[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)?$/;
+
 /** Campos de auditoría que no se convierten en columnas automáticas. */
 const CAMPOS_AUDITORIA = new Set(['created_at', 'updated_at', 'deleted_at']);
+
+/** Catálogo destino conocido a partir del nombre base de la FK. */
+const CATALOGOS_POR_FK: Record<string, string> = {
+  funcionalidad: 'FUNCIONALIDADES',
+  modulo: 'MODULOS',
+  catalogo: 'CATALOGOS',
+  catalogoPadre: 'CATALOGOS',
+  empresa: 'EMPRESAS',
+  sucursal: 'SUCURSALES',
+  usuario: 'USUARIOS',
+  rol: 'ROLES',
+  permiso: 'PERMISOS',
+  moneda: 'MONEDAS',
+  pais: 'PAISES',
+};
+
+function esObjetoPlano(valor: unknown): valor is Record<string, unknown> {
+  return valor !== null && typeof valor === 'object' && !Array.isArray(valor);
+}
+
+function esReferenciaLookupValida(ref: string): boolean {
+  return LOOKUP_CATALOGO_REGEX.test(ref) || LOOKUP_RUTA_REGEX.test(ref);
+}
 
 /**
  * Asistente de 5 pasos del constructor.
@@ -80,7 +107,12 @@ const CAMPOS_AUDITORIA = new Set(['created_at', 'updated_at', 'deleted_at']);
 @Component({
   selector: 'app-modulo-wizard',
   standalone: true,
-  imports: [FormsModule, CustomIconComponent, InfoTooltipComponent, ModalGenericoComponent],
+  imports: [
+    FormsModule,
+    CustomIconComponent,
+    ModalGenericoComponent,
+    FiltrosEditorComponent,
+  ],
   templateUrl: './modulo-wizard.html',
   changeDetection: ChangeDetectionStrategy.Default,
 })
@@ -110,6 +142,9 @@ export class ModuloWizardComponent {
   accionModal = signal<AccionModalState | null>(null);
   botonModal = signal<BotonModalState | null>(null);
 
+  /** Claves de los cuerpos desplegados en el paso 3. */
+  readonly cuerposAbiertos = signal<ReadonlySet<string>>(new Set<string>());
+
   private readonly dynamicUi = inject(DynamicUiService);
 
   /** Campos descubiertos por cuerpo (clave del borrador → nombres de campo). */
@@ -118,6 +153,8 @@ export class ModuloWizardComponent {
   private readonly avisosColumnas = new Map<string, string>();
   /** Cuerpos con una consulta de detección en curso. */
   private readonly detectando = new Set<string>();
+  /** Sugerencias de `lookupRef` por cuerpo (clave del borrador). */
+  private readonly sugerenciasLookup = new Map<string, string[]>();
 
   private ultimaClave = '';
 
@@ -134,9 +171,6 @@ export class ModuloWizardComponent {
   readonly variantes = VARIANTES_BOTON_UI;
   readonly ambitos = AMBITOS_BOTON_UI;
   readonly tiposAccion = TIPOS_ACCION_UI;
-  readonly tiposControl = TIPOS_CONTROL_UI;
-  readonly operadores = OPERADORES_FILTRO_UI;
-  readonly fuentes = FUENTES_FILTRO_UI;
   readonly origenes = ORIGENES_COLUMNA_UI;
   readonly tiposDato = TIPOS_DATO_UI;
   readonly alineaciones = ALINEACIONES_UI;
@@ -156,9 +190,13 @@ export class ModuloWizardComponent {
       this.camposDetectados.clear();
       this.avisosColumnas.clear();
       this.detectando.clear();
+      this.sugerenciasLookup.clear();
       this.columnaModal.set(null);
       this.accionModal.set(null);
       this.botonModal.set(null);
+      this.cuerposAbiertos.set(
+        new Set(this.draft.cuerpos.slice(0, 1).map((cuerpo) => cuerpo.clave))
+      );
 
       if (!this.esEdicion) this.draft.pantalla.orden = this.ordenPantallaSugerido();
     });
@@ -475,16 +513,38 @@ export class ModuloWizardComponent {
     };
 
     this.draft.cuerpos.push(cuerpo);
+    this.cuerposAbiertos.update((abiertos) => new Set(abiertos).add(cuerpo.clave));
     this.tocar();
   }
 
   quitarCuerpo(indice: number): void {
+    const cuerpo = this.draft.cuerpos[indice];
     this.draft.cuerpos.splice(indice, 1);
-    if (!this.draft.cuerpos.some((cuerpo) => cuerpo.esPredeterminado)) {
+    if (!this.draft.cuerpos.some((item) => item.esPredeterminado)) {
       const primero = this.draft.cuerpos[0];
       if (primero) primero.esPredeterminado = true;
     }
+    if (cuerpo) {
+      this.cuerposAbiertos.update((abiertos) => {
+        const copia = new Set(abiertos);
+        copia.delete(cuerpo.clave);
+        return copia;
+      });
+    }
     this.tocar();
+  }
+
+  cuerpoAbierto(cuerpo: ModuloCuerpoBorrador): boolean {
+    return this.cuerposAbiertos().has(cuerpo.clave);
+  }
+
+  alternarCuerpo(cuerpo: ModuloCuerpoBorrador): void {
+    this.cuerposAbiertos.update((abiertos) => {
+      const copia = new Set(abiertos);
+      if (copia.has(cuerpo.clave)) copia.delete(cuerpo.clave);
+      else copia.add(cuerpo.clave);
+      return copia;
+    });
   }
 
   marcarPredeterminado(indice: number): void {
@@ -530,6 +590,10 @@ export class ModuloWizardComponent {
 
   avisoColumnas(cuerpo: ModuloCuerpoBorrador): string {
     return this.avisosColumnas.get(cuerpo.clave) ?? '';
+  }
+
+  sugerenciasLookupDeCuerpo(cuerpo: ModuloCuerpoBorrador): string[] {
+    return this.sugerenciasLookup.get(cuerpo.clave) ?? [];
   }
 
   detectandoColumnas(cuerpo: ModuloCuerpoBorrador): boolean {
@@ -580,7 +644,7 @@ export class ModuloWizardComponent {
       this.avisosColumnas.set(
         cuerpo.clave,
         lookups.length > 0
-          ? `Se detectaron ${campos.length} campos y se crearon ${creadas.length} columnas. ${lookups.length} campo(s) *Id se crearon como LOOKUP: complete la referencia como CATALOGO.campo (p. ej. FUNCIONALIDADES.nombre).`
+          ? `Se detectaron ${campos.length} campos y se crearon ${creadas.length} columnas. ${lookups.length} relación(es) se crearon como LOOKUP con una referencia sugerida; revísela en cada columna si es necesario.`
           : `Se detectaron ${campos.length} campos y se crearon ${creadas.length} columnas.`
       );
 
@@ -590,7 +654,14 @@ export class ModuloWizardComponent {
     }
   }
 
-  /** Crea columnas para los campos nuevos; los `*Id` nacen como LOOKUP. */
+  /**
+   * Crea columnas para los campos nuevos.
+   *
+   * - `*Id`: FK → LOOKUP. Si la fila trae el objeto relacionado usa una ruta
+   *   relativa (`funcionalidad.nombre`); si no, infiere el catálogo conocido
+   *   (`FUNCIONALIDADES.nombre`).
+   * - Objeto anidado sin FK acompañante: LOOKUP con ruta relativa.
+   */
   private generarColumnas(
     cuerpo: ModuloCuerpoBorrador,
     campos: string[],
@@ -601,22 +672,70 @@ export class ModuloWizardComponent {
         .map((columna) => columna.campoCodigo.trim().toLowerCase())
         .filter(Boolean)
     );
+    const objetos = new Set(campos.filter((campo) => esObjetoPlano(muestra[campo])));
+    // Campo hermano de una FK (`funcionalidad` junto a `funcionalidadId`): puede
+    // venir `null` en la muestra, pero sigue siendo la relación ya cubierta por la FK.
+    const relacionesConFk = new Set(campos.filter((campo) => campos.includes(`${campo}Id`)));
     const creadas: ModuloColumnaBorrador[] = [];
+    const sugerencias = new Set<string>();
 
     for (const campo of campos) {
       if (campo === 'id' || CAMPOS_AUDITORIA.has(campo)) continue;
       if (existentes.has(campo.toLowerCase())) continue;
+      // El campo relación ya se muestra a través de su FK como LOOKUP.
+      if (relacionesConFk.has(campo)) continue;
 
-      const esLookup = /Id$/.test(campo) && campo.length > 2;
-      const tipoDato = esLookup ? 'TEXTO' : this.tipoDatoDe(campo, muestra[campo]);
+      const esFk = /Id$/.test(campo) && campo.length > 2;
+      const esObjeto = objetos.has(campo);
+      const esLookup = esFk || esObjeto;
+
+      let campoCodigo = campo;
+      let lookupRef = '';
+      let etiqueta = this.etiquetaDeCampo(campo);
+      let tipoDato: ModuloColumnaBorrador['tipoDato'] = 'TEXTO';
+
+      if (esFk) {
+        const base = campo.slice(0, -2);
+        const objetoRelacionado = muestra[base];
+        const catalogo = this.catalogoParaFk(base);
+        const campoCatalogo = catalogo === 'CATALOGOS' ? 'nombre+codigo' : 'nombre';
+        etiqueta = this.etiquetaDeCampo(base);
+
+        if (campos.includes(base)) {
+          const campoLegible = esObjetoPlano(objetoRelacionado)
+            ? this.campoLegibleDeObjeto(objetoRelacionado)
+            : campoCatalogo;
+          lookupRef = `${base}.${campoLegible}`;
+          sugerencias.add(lookupRef);
+          sugerencias.add(`${base}.nombre`);
+          sugerencias.add(`${base}.codigo`);
+          sugerencias.add(`${base}.nombre+codigo`);
+        }
+
+        if (!lookupRef) lookupRef = `${catalogo}.${campoCatalogo}`;
+        sugerencias.add(`${catalogo}.${campoCatalogo}`);
+        sugerencias.add(`${catalogo}.nombre`);
+      } else if (esObjeto) {
+        const objeto = muestra[campo] as Record<string, unknown>;
+        const campoLegible = this.campoLegibleDeObjeto(objeto);
+        lookupRef = `${campo}.${campoLegible}`;
+        campoCodigo = campo;
+        etiqueta = this.etiquetaDeCampo(campo);
+        sugerencias.add(lookupRef);
+        sugerencias.add(`${campo}.nombre`);
+        sugerencias.add(`${campo}.codigo`);
+        sugerencias.add(`${campo}.nombre+codigo`);
+      } else {
+        tipoDato = this.tipoDatoDe(campo, muestra[campo]);
+      }
 
       creadas.push({
         clave: nuevaClave('columna'),
         codigo: this.codigoDeCampo(campo),
-        etiqueta: this.etiquetaDeCampo(campo),
+        etiqueta,
         origen: esLookup ? 'LOOKUP' : 'CAMPO',
-        campoCodigo: campo,
-        lookupRef: esLookup ? campo.slice(0, -2) : '',
+        campoCodigo,
+        lookupRef,
         tipoDato,
         alineacion: this.alineacionDe(tipoDato),
         anchoPx: tipoDato === 'BOOLEAN_SWITCH' ? 80 : null,
@@ -627,8 +746,33 @@ export class ModuloWizardComponent {
       });
     }
 
+    if (sugerencias.size > 0) {
+      this.sugerenciasLookup.set(cuerpo.clave, [...sugerencias].sort());
+    }
+
     cuerpo.columnas.push(...creadas);
     return creadas;
+  }
+
+  /** Primer campo legible presente en un objeto anidado. */
+  private campoLegibleDeObjeto(objeto: Record<string, unknown>): string {
+    for (const clave of ['nombre', 'label', 'descripcion', 'codigo', 'id']) {
+      const valor = objeto[clave];
+      if (valor !== null && valor !== undefined && valor !== '' && typeof valor !== 'object') {
+        return clave;
+      }
+    }
+    return 'nombre';
+  }
+
+  /** Catálogo destino sugerido a partir del nombre base de la FK. */
+  private catalogoParaFk(base: string): string {
+    const conocido = CATALOGOS_POR_FK[base];
+    if (conocido) return conocido;
+    if (CATALOGOS_POR_FK[base.toLowerCase()]) return CATALOGOS_POR_FK[base.toLowerCase()];
+
+    const snake = base.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toUpperCase();
+    return `${snake}S`;
   }
 
   private codigoDeCampo(campo: string): string {
@@ -895,93 +1039,10 @@ export class ModuloWizardComponent {
 
   // ── Filtros (paso 5) ──────────────────────────────────────────────────────
 
-  agregarFiltro(): void {
-    const filtro: ModuloFiltroBorrador = {
-      clave: nuevaClave('filtro'),
-      codigo: '',
-      etiqueta: '',
-      tipoControl: 'TEXTO',
-      campoQuery: '',
-      operador: 'LIKE',
-      orden: this.draft.filtros.length + 1,
-      anchoPx: null,
-      placeholder: '',
-      fuenteTipo: 'MODULO',
-      fuenteRef: '',
-      fuenteValorCampo: '',
-      fuenteTextoCampo: '',
-      valorPorDefecto: '',
-      dependerDeClave: '',
-      limpiarSiNoCoincide: true,
-      visible: true,
-      activo: true,
-    };
-
-    this.draft.filtros.push(filtro);
+  /** Recibe la lista editada por `app-filtros-editor` y refresca la vista previa. */
+  alCambiarFiltros(filtros: ModuloFiltroBorrador[]): void {
+    this.draft.filtros = filtros;
     this.tocar();
-  }
-
-  quitarFiltro(indice: number): void {
-    const filtro = this.draft.filtros[indice];
-    if (filtro) {
-      for (const otro of this.draft.filtros) {
-        if (otro.dependerDeClave === filtro.clave) otro.dependerDeClave = '';
-      }
-    }
-
-    this.draft.filtros.splice(indice, 1);
-    this.tocar();
-  }
-
-  /** Filtros que pueden ser padre de `filtro`. */
-  filtrosPadre(filtro: ModuloFiltroBorrador): ModuloFiltroBorrador[] {
-    return this.draft.filtros.filter((otro) => otro.clave !== filtro.clave);
-  }
-
-  /**
-   * Texto de ayuda de `fuenteRef` según la fuente.
-   *
-   * `MODULO` y `FUNCIONALIDAD` sin referencia listan todos los registros: es
-   * un valor por defecto del frontend y no requiere cambios en el backend.
-   */
-  fuenteRefPlaceholder(filtro: ModuloFiltroBorrador): string {
-    switch (filtro.fuenteTipo) {
-      case 'MODULO':
-        return 'Todos los Módulos';
-      case 'FUNCIONALIDAD':
-        return 'Todas las Funcionalidades';
-      case 'CATALOGO':
-        return 'Código del catálogo (p. ej. SUCURSALES)';
-      case 'ENDPOINT':
-        return '/ruta/del/endpoint';
-      case 'DEPENDIENTE':
-        return '/ruta/dependiente';
-      default:
-        return '';
-    }
-  }
-
-  /** `MODULO`/`FUNCIONALIDAD` no exigen `fuenteRef`: vacío = todos. */
-  fuenteRefOpcional(filtro: ModuloFiltroBorrador): boolean {
-    return filtro.fuenteTipo === 'MODULO' || filtro.fuenteTipo === 'FUNCIONALIDAD';
-  }
-
-  /** Texto del `app-info-tooltip` junto a la fuente del filtro. */
-  textoFuenteFiltro(filtro: ModuloFiltroBorrador): string {
-    switch (filtro.fuenteTipo) {
-      case 'MODULO':
-        return 'Sin referencia se listan Todos los Módulos. Es un valor por defecto del frontend: no altera el backend.';
-      case 'FUNCIONALIDAD':
-        return 'Sin referencia se listan Todas las Funcionalidades. Es un valor por defecto del frontend: no altera el backend.';
-      case 'CATALOGO':
-        return 'Código del catálogo; las opciones se leen de /catalogos/codigo/:codigo/opciones.';
-      case 'ENDPOINT':
-        return 'Ruta relativa (sin /v1) que devuelve las opciones del filtro.';
-      case 'DEPENDIENTE':
-        return 'Ruta que recibe el valor del filtro padre como parámetro de consulta.';
-      default:
-        return '';
-    }
   }
 
   // ── Validaciones ──────────────────────────────────────────────────────────
@@ -1014,11 +1075,40 @@ export class ModuloWizardComponent {
     if (!menu.principal && !menu.parentMenuId) {
       errores.push('Un submenú requiere un menú padre.');
     }
-    if (menu.parentMenuId && menu.parentMenuId === menu.menuId) {
-      errores.push('Un menú no puede ser su propio padre.');
+    if (menu.parentMenuId) {
+      const padre = this.menus().find((item) => item.id === menu.parentMenuId);
+      if (menu.parentMenuId === menu.menuId) {
+        errores.push('Un menú no puede ser su propio padre.');
+      } else if (!padre) {
+        errores.push('El menú padre seleccionado no existe.');
+      } else if (!padre.activo) {
+        errores.push('El menú padre seleccionado está inactivo.');
+      } else if (this.generaCicloMenu(menu.menuId, menu.parentMenuId)) {
+        errores.push('El menú padre seleccionado es un submenú del menú actual; se generaría un ciclo jerárquico.');
+      }
     }
 
     return errores;
+  }
+
+  /** Indica si asignar `parentId` como padre de `menuId` crea un ciclo jerárquico. */
+  private generaCicloMenu(menuId: string | null | undefined, parentId: string): boolean {
+    if (!menuId) return false;
+
+    const porId = new Map<string, UiMenuAdmin>();
+    for (const item of this.menus()) {
+      if (item.id) porId.set(item.id, item);
+    }
+
+    const visitados = new Set<string>();
+    let actualId: string | null | undefined = parentId;
+    while (actualId && !visitados.has(actualId)) {
+      if (actualId === menuId) return true;
+      visitados.add(actualId);
+      actualId = porId.get(actualId)?.parentMenuId ?? null;
+    }
+
+    return false;
   }
 
   private validarPantalla(): string[] {
@@ -1087,6 +1177,21 @@ export class ModuloWizardComponent {
         if (columna.origen === 'CAMPO' && !columna.campoCodigo.trim()) {
           errores.push(`${prefijo}, columna ${i + 1}: indique el campo de la fila.`);
         }
+        if (columna.origen === 'LOOKUP') {
+          if (!columna.campoCodigo.trim()) {
+            errores.push(`${prefijo}, columna ${i + 1}: indique el campo de la fila para el lookup.`);
+          }
+          const ref = columna.lookupRef.trim();
+          if (!ref) {
+            errores.push(
+              `${prefijo}, columna ${i + 1}: indique la referencia del lookup (p. ej. funcionalidad.nombre o FUNCIONALIDADES.nombre).`
+            );
+          } else if (!esReferenciaLookupValida(ref)) {
+            errores.push(
+              `${prefijo}, columna ${i + 1}: referencia de lookup inválida. Use CATALOGO.campo[+campo] o una ruta de la fila como funcionalidad.nombre.`
+            );
+          }
+        }
       });
     });
 
@@ -1150,6 +1255,7 @@ export class ModuloWizardComponent {
   private validarFiltros(): string[] {
     const errores: string[] = [];
     const codigos = new Set<string>();
+    const ordenes = new Set<number>();
 
     this.draft.filtros.forEach((filtro, indice) => {
       const prefijo = `Filtro ${indice + 1}`;
@@ -1168,6 +1274,15 @@ export class ModuloWizardComponent {
       if (!filtro.etiqueta.trim()) errores.push(`${prefijo}: la etiqueta es obligatoria.`);
       if (!filtro.campoQuery.trim()) errores.push(`${prefijo}: indique el campo de query.`);
 
+      const orden = Math.floor(Number(filtro.orden));
+      if (!Number.isFinite(orden) || orden < 1) {
+        errores.push(`${prefijo}: el orden debe ser un entero mayor o igual a 1.`);
+      } else if (ordenes.has(orden)) {
+        errores.push(`${prefijo}: el orden ${orden} está repetido.`);
+      } else {
+        ordenes.add(orden);
+      }
+
       if (
         (filtro.fuenteTipo === 'CATALOGO' ||
           filtro.fuenteTipo === 'ENDPOINT' ||
@@ -1181,11 +1296,28 @@ export class ModuloWizardComponent {
         const existe = this.draft.filtros.some((otro) => otro.clave === filtro.dependerDeClave);
         if (!existe || filtro.dependerDeClave === filtro.clave) {
           errores.push(`${prefijo}: la dependencia seleccionada no es válida.`);
+        } else if (this.filtroConCiclo(filtro)) {
+          errores.push(`${prefijo}: la dependencia forma un ciclo.`);
         }
       }
     });
 
     return errores;
+  }
+
+  private filtroConCiclo(filtro: ModuloFiltroBorrador): boolean {
+    const visitados = new Set<string>();
+    let actual: ModuloFiltroBorrador | undefined = filtro;
+
+    while (actual?.dependerDeClave) {
+      if (visitados.has(actual.clave)) return true;
+      visitados.add(actual.clave);
+      actual = this.draft.filtros.find(
+        (item) => item.clave === actual?.dependerDeClave
+      );
+    }
+
+    return false;
   }
 
   // ── Utilidades de plantilla ───────────────────────────────────────────────

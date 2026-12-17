@@ -9,4 +9,8 @@ export const environment = {
     apiPath: (API_URL) + 'dev',
     tokenCheckInterval: 5, // minutos
     diasAtrasMovimientos: 1,
+    /** Activación del Frontend Dinámico: 'estatico' | 'hibrido' | 'dinamico'. */
+    uiDinamica: {
+        modo: 'hibrido' as 'estatico' | 'hibrido' | 'dinamico',
+    },
 };

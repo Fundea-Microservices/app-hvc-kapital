@@ -1,6 +1,6 @@
 <form class="flex flex-wrap items-center gap-3 px-4 py-4 border-b border-primary-light"
   (submit)="$event.preventDefault()">
-  @for (filtro of visibles(); track filtro.id) {
+  @for (filtro of filtros(); track filtro.id) {
     <div class="flex items-center gap-1.5" [style.width.px]="filtro.anchoPx || null">
       <label [for]="'ui-filtro-' + filtro.id" class="sr-only">{{ filtro.etiqueta }}</label>
 
@@ -9,7 +9,7 @@
           <select
             [id]="'ui-filtro-' + filtro.id"
             [value]="valorDe(filtro)"
-            [disabled]="!habilitado(filtro) || cargandoDe(filtro)"
+            [disabled]="cargandoDe(filtro) || padreSinValor(filtro)"
             (change)="alCambiar(filtro, $any($event.target).value)"
             class="px-3 py-2 text-sm rounded border border-primary-light bg-white disabled:bg-hover/50 disabled:text-primary-light disabled:cursor-not-allowed">
             <option value="">{{ cargandoDe(filtro) ? 'Cargando...' : textoVacio(filtro) }}</option>
@@ -25,7 +25,7 @@
           <select
             [id]="'ui-filtro-' + filtro.id"
             multiple
-            [disabled]="!habilitado(filtro) || cargandoDe(filtro)"
+            [disabled]="cargandoDe(filtro)"
             (change)="alCambiar(filtro, seleccionados($any($event.target)))"
             class="px-3 py-2 text-sm rounded border border-primary-light bg-white min-h-24 disabled:bg-hover/50">
             @for (opcion of opcionesDe(filtro); track opcion.valor) {

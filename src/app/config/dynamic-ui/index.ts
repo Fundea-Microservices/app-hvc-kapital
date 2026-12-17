@@ -8,3 +8,4 @@ export * from './components/dynamic-header/dynamic-header';
 export * from './components/dynamic-filters/dynamic-filters';
 export * from './components/dynamic-table/dynamic-table';
 export * from './components/dynamic-body-host/dynamic-body-host';
+export * from './components/dynamic-modal-host/dynamic-modal-host';

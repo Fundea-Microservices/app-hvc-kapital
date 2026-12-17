@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { ToastrService } from 'ngx-toastr';
 import { AutorizacionService } from '../../../../../services/auth/autorizacion.service';
+import { AuthService } from '../../../../../services/auth/auth.service';
 import { DynamicUiService } from '../../services/dynamic-ui.service';
 import { DynamicBreadcrumbComponent } from '../dynamic-breadcrumb/dynamic-breadcrumb';
 import { DynamicHeaderComponent } from '../dynamic-header/dynamic-header';
@@ -20,6 +21,7 @@ import { DynamicBodyHostComponent } from '../dynamic-body-host/dynamic-body-host
 import {
   UiAccion,
   UiBoton,
+  UiColumna,
   UiConfigResuelta,
   UiCuerpo,
   UiEstadoCuerpo,
@@ -57,6 +59,7 @@ const LIMITE_DEFECTO = 10;
 })
 export class DynamicScreenComponent {
   private readonly uiService = inject(DynamicUiService);
+  private readonly authService = inject(AuthService);
   private readonly autorizacionService = inject(AutorizacionService);
   private readonly toastr = inject(ToastrService);
 
@@ -96,12 +99,13 @@ export class DynamicScreenComponent {
     () => new Map((this.config()?.acciones ?? []).map((a) => [a.id, a]))
   );
 
-  private readonly accionAlternar = computed(
-    () =>
-      (this.config()?.acciones ?? []).find(
-        (accion) => accion.tipo === 'ALTERNAR_ESTADO'
-      ) ?? null
+  private readonly accionesAlternar = computed(() =>
+    (this.config()?.acciones ?? []).filter(
+      (accion) => accion.tipo === 'ALTERNAR_ESTADO'
+    )
   );
+
+  private versionMenusVista = 0;
 
   constructor() {
     effect(() => {
@@ -109,6 +113,18 @@ export class DynamicScreenComponent {
       const menuId = this.menuId();
 
       untracked(() => void this.cargar(codigo, menuId));
+    });
+
+    // Si se actualiza un menú (etiqueta, ruta, estado), refrescar la pantalla
+    // actual para que el breadcrumb y el shell reflejen el cambio en caliente.
+    effect(() => {
+      const version = this.authService.menuVersion();
+      if (version === this.versionMenusVista) return;
+      this.versionMenusVista = version;
+      untracked(() => {
+        this.uiService.invalidarCache();
+        void this.cargar(this.codigo(), this.menuId());
+      });
     });
   }
 
@@ -149,6 +165,11 @@ export class DynamicScreenComponent {
   async refrescar(): Promise<void> {
     this.uiService.invalidarCache();
     await this.cargar(this.codigo(), this.menuId());
+  }
+
+  /** Recarga los datos de los cuerpos TABLA sin volver a resolver la configuración. */
+  async recargar(): Promise<void> {
+    await this.recargarCuerpos();
   }
 
   // ── Datos por cuerpo ──────────────────────────────────────────────────────
@@ -255,8 +276,13 @@ export class DynamicScreenComponent {
     this.despachar(evento.boton, evento.fila, evento.cuerpo);
   }
 
-  alAlternar(evento: { fila: UiFila; activo: boolean; cuerpo: UiCuerpo }): void {
-    const accion = this.accionAlternar();
+  alAlternar(evento: {
+    columna: UiColumna;
+    fila: UiFila;
+    activo: boolean;
+    cuerpo: UiCuerpo;
+  }): void {
+    const accion = this.accionAlternarPara(evento.columna);
     if (!accion) {
       this.toastr.info(
         'No hay una acción ALTERNAR_ESTADO configurada para esta pantalla.',
@@ -265,7 +291,111 @@ export class DynamicScreenComponent {
       return;
     }
 
-    void this.ejecutar(accion, evento.fila, evento.cuerpo);
+    const campo = this.campoEstado(accion, evento.columna);
+    void this.ejecutar(
+      accion,
+      evento.fila,
+      evento.cuerpo,
+      this.cuerpoAlternar(accion, evento.fila, campo, evento.activo)
+    );
+  }
+
+  /**
+   * Body de un switch: parte de los campos `conservar` de la fila (necesario
+   * para endpoints PUT que exigen el objeto completo) y aplica el nuevo estado.
+   */
+  private cuerpoAlternar(
+    accion: UiAccion,
+    fila: UiFila | undefined,
+    campo: string,
+    activo: boolean
+  ): Record<string, unknown> {
+    const body: Record<string, unknown> = {};
+    const config = this.configuracionAccion(accion);
+    const conservar = config?.['conservar'];
+
+    if (fila && Array.isArray(conservar)) {
+      for (const ruta of conservar) {
+        if (typeof ruta !== 'string' || !ruta.trim()) continue;
+        const valor = this.valorRuta(fila, ruta.trim());
+        if (valor !== undefined) body[ruta.trim()] = valor;
+      }
+    }
+
+    body[campo] = activo;
+    return body;
+  }
+
+  private configuracionAccion(accion: UiAccion): Record<string, unknown> | null {
+    if (!accion.parametrosJson) return null;
+    try {
+      const config = JSON.parse(accion.parametrosJson);
+      return config && typeof config === 'object' ? config : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private valorRuta(origen: unknown, ruta: string): unknown {
+    let actual: unknown = origen;
+    for (const parte of ruta.split('.')) {
+      if (actual === null || actual === undefined) return undefined;
+      actual = (actual as Record<string, unknown>)[parte];
+    }
+    return actual;
+  }
+
+  /**
+   * Elige la acción ALTERNAR_ESTADO según la columna del switch.
+   *
+   * `parametrosJson` admite `{"campo":"requires_auth"}` (o `campoEstado`)
+   * para declarar qué campo de la fila alterna esa acción. Sin configuración
+   * explícita se usa `columna.campoCodigo` o `activo`.
+   */
+  private accionAlternarPara(columna?: UiColumna): UiAccion | null {
+    const acciones = this.accionesAlternar();
+    if (acciones.length === 0) return null;
+
+    const campoCol = (columna?.campoCodigo || '').trim();
+    if (campoCol) {
+      const porConfiguracion = acciones.find(
+        (accion) => this.campoConfigurado(accion) === campoCol
+      );
+      if (porConfiguracion) return porConfiguracion;
+
+      if (campoCol === 'activo') {
+        const sinConfiguracion = acciones.find(
+          (accion) => !this.campoConfigurado(accion)
+        );
+        if (sinConfiguracion) return sinConfiguracion;
+      }
+    }
+
+    if (acciones.length === 1) {
+      const unica = acciones[0];
+      const configurado = this.campoConfigurado(unica);
+      if (!configurado || !campoCol || configurado === campoCol) return unica;
+    }
+
+    return null;
+  }
+
+  private campoConfigurado(accion: UiAccion): string | null {
+    if (!accion.parametrosJson) return null;
+    try {
+      const config = JSON.parse(accion.parametrosJson);
+      const campo = config?.['campo'] ?? config?.['campoEstado'];
+      return typeof campo === 'string' && campo.trim() ? campo.trim() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private campoEstado(accion: UiAccion, columna?: UiColumna): string {
+    const configurado = this.campoConfigurado(accion);
+    if (configurado) return configurado;
+    const campoCol = (columna?.campoCodigo || '').trim();
+    return campoCol || 'activo';
   }
 
   private despachar(boton: UiBoton, fila?: UiFila, cuerpo?: UiCuerpo): void {
@@ -302,9 +432,10 @@ export class DynamicScreenComponent {
   private async ejecutar(
     accion: UiAccion,
     fila?: UiFila,
-    cuerpo?: UiCuerpo
+    cuerpo?: UiCuerpo,
+    bodyOverride?: unknown
   ): Promise<void> {
-    const body = this.cuerpoAccion(accion, fila);
+    const body = bodyOverride ?? this.cuerpoAccion(accion, fila);
 
     try {
       await this.uiService.ejecutarAccion(accion, fila, body, cuerpo?.campoIdFila);
@@ -332,10 +463,12 @@ export class DynamicScreenComponent {
     }
   }
 
-  /** Body enviado al endpoint de la acción; ALTERNAR_ESTADO invierte `activo`. */
+  /** Body enviado al endpoint de la acción; ALTERNAR_ESTADO invierte su campo. */
   private cuerpoAccion(accion: UiAccion, fila?: UiFila): unknown {
     if (accion.tipo === 'ALTERNAR_ESTADO' && fila) {
-      return { activo: !fila['activo'] };
+      const campo = this.campoEstado(accion);
+      const actual = this.valorRuta(fila, campo);
+      return this.cuerpoAlternar(accion, fila, campo, !actual);
     }
 
     if (!accion.parametrosJson) return undefined;

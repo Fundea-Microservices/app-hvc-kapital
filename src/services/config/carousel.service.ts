@@ -98,7 +98,7 @@ export class CarouselService extends HttpService {
   async updateCarousel(
     carouselId: string,
     payload: Partial<ICarouselPayload>,
-    { silencioso = false }: { silencioso?: boolean } = {},
+    { silencioso = false, rethrow428 = false }: { silencioso?: boolean; rethrow428?: boolean } = {},
   ): Promise<CarouselResponse | null> {
     try {
       const resp = await firstValueFrom(this.put<CarouselResponse>(`${this.endpoint}/${carouselId}`, payload));
@@ -108,6 +108,7 @@ export class CarouselService extends HttpService {
       }
       return null;
     } catch (error: any) {
+      if (rethrow428 && error?.status === 428) throw error;
       console.log('🚀 ~ CarouselService ~ updateCarousel ~ error:', error);
       this.toastr.error(this.mensajeError(error, 'Error al actualizar el elemento'), 'Error');
       return null;
@@ -134,7 +135,10 @@ export class CarouselService extends HttpService {
     }
   }
 
-  async deleteCarousel(carouselId: string): Promise<CarouselResponse | null> {
+  async deleteCarousel(
+    carouselId: string,
+    { rethrow428 = false }: { rethrow428?: boolean } = {},
+  ): Promise<CarouselResponse | null> {
     try {
       const resp = await firstValueFrom(this.delete<CarouselResponse>(`${this.endpoint}/${carouselId}`));
       if (resp.body?.success) {
@@ -143,6 +147,7 @@ export class CarouselService extends HttpService {
       }
       return null;
     } catch (error: any) {
+      if (rethrow428 && error?.status === 428) throw error;
       console.log('🚀 ~ CarouselService ~ deleteCarousel ~ error:', error);
       this.toastr.error(this.mensajeError(error, 'Error al eliminar el elemento'), 'Error');
       return null;

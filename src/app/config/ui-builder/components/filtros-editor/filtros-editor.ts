@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   effect,
   inject,
   input,
@@ -10,227 +11,361 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { UiFiltro } from '../../../dynamic-ui/models/dynamic-ui.models';
+import { InfoTooltipComponent } from '../../../../shared/components/info-tooltip/info-tooltip';
+import { ModalGenericoComponent } from '../../../../shared/components/modal-generico/modal-generico';
+import { ModuloFiltroBorrador, nuevaClave } from '../../models/modulo-borrador.models';
 import {
   FUENTES_FILTRO_UI,
   OPERADORES_FILTRO_UI,
-  SolicitudEliminacion,
-  SolicitudGuardado,
   TIPOS_CONTROL_UI,
 } from '../../models/ui-builder.models';
 
-/** Editor de filtros de pantalla, incluida la cascada `dependerDeFiltroId`. */
+type ModoFiltro = 'ver' | 'editar';
+
+export interface FiltroModalState {
+  filtro: ModuloFiltroBorrador;
+  modo: ModoFiltro;
+}
+
+/**
+ * Editor de filtros del asistente de módulos.
+ *
+ * Trabaja directamente sobre el borrador (`ModuloFiltroBorrador[]`): cada
+ * cambio se emite al instante para que la vista previa reactiva lo refleje,
+ * pero nada se persiste hasta que la página pulsa “Guardar módulo”.
+ *
+ * - Listado compacto con acciones Ver / Editar / Quitar.
+ * - Formulario dentro de `app-modal-generico`.
+ * - Orden validado como entero ≥ 1 y renumerado 1..n al cerrar/agregar/quitar.
+ * - La dependencia evita ciclos ofreciendo solo filtros no descendientes.
+ */
 @Component({
   selector: 'app-filtros-editor',
   standalone: true,
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, ModalGenericoComponent, InfoTooltipComponent],
   templateUrl: './filtros-editor.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  changeDetection: ChangeDetectionStrategy.Default,
 })
 export class FiltrosEditorComponent {
   private readonly fb = inject(FormBuilder);
 
-  pantallaId = input<string>('');
-  filtros = input<UiFiltro[]>([]);
+  filtros = input<ModuloFiltroBorrador[]>([]);
   puedeCrear = input(true);
   puedeEditar = input(true);
   puedeEliminar = input(true);
   ocupado = input(false);
 
-  guardar = output<SolicitudGuardado>();
-  eliminar = output<SolicitudEliminacion>();
-  vistaPrevia = output<UiFiltro[]>();
+  /** Lista completa con el borrador aplicado. */
+  cambio = output<ModuloFiltroBorrador[]>();
 
   readonly tiposControl = TIPOS_CONTROL_UI;
   readonly operadores = OPERADORES_FILTRO_UI;
   readonly fuentes = FUENTES_FILTRO_UI;
 
-  editandoId = signal<string | null>(null);
-  abierto = signal(false);
+  modal = signal<FiltroModalState | null>(null);
+
+  /** Clave del filtro recién abierto; evita cerrar el modal antes de que el input se actualice. */
+  private filtroRecienAbierto: string | null = null;
 
   readonly form = this.fb.nonNullable.group({
     codigo: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9_]+$/)]],
     etiqueta: ['', Validators.required],
-    tipoControl: ['TEXTO' as UiFiltro['tipoControl'], Validators.required],
+    tipoControl: ['TEXTO' as ModuloFiltroBorrador['tipoControl'], Validators.required],
     campoQuery: ['', Validators.required],
-    operador: ['EQ' as UiFiltro['operador']],
-    orden: [0],
+    operador: ['LIKE' as ModuloFiltroBorrador['operador']],
+    orden: [1],
     anchoPx: [''],
     placeholder: [''],
-    fuenteTipo: ['ENDPOINT' as UiFiltro['fuenteTipo'], Validators.required],
+    fuenteTipo: ['MODULO' as ModuloFiltroBorrador['fuenteTipo'], Validators.required],
     fuenteRef: [''],
     fuenteValorCampo: [''],
     fuenteTextoCampo: [''],
     valorPorDefecto: [''],
-    dependerDeFiltroId: [''],
+    dependerDeClave: [''],
     limpiarSiNoCoincide: [true],
     visible: [true],
     activo: [true],
   });
 
+  /** Filtros visibles ordenados por `orden` (empate estable por `clave`). */
+  readonly filtrosOrdenados = computed(() =>
+    [...this.filtros()].sort(
+      (a, b) => a.orden - b.orden || a.clave.localeCompare(b.clave)
+    )
+  );
+
+  readonly requiereFuenteRef = computed(() => {
+    const fuente = this.form.controls.fuenteTipo.value;
+    return fuente === 'CATALOGO' || fuente === 'ENDPOINT' || fuente === 'DEPENDIENTE';
+  });
+
   constructor() {
     this.form.valueChanges
       .pipe(takeUntilDestroyed(inject(DestroyRef)))
-      .subscribe(() => this.vistaPrevia.emit(this.borradores()));
+      .subscribe(() => this.aplicarFormulario());
 
+    // Si el borrador se reemplaza (nuevo módulo/carga), cierra el modal huérfano.
     effect(() => {
-      void this.pantallaId();
-      this.abierto.set(false);
-      this.editandoId.set(null);
+      const lista = this.filtros();
+      const actual = this.modal();
+
+      if (actual && this.filtroRecienAbierto === actual.filtro.clave) {
+        this.filtroRecienAbierto = null;
+        return;
+      }
+
+      if (actual && !lista.some((filtro) => filtro.clave === actual.filtro.clave)) {
+        this.modal.set(null);
+      }
     });
   }
 
-  /** Filtros con el borrador del formulario aplicado. */
-  borradores(): UiFiltro[] {
-    const lista = this.filtros();
-    if (!this.abierto()) return lista;
+  // ── Listado ───────────────────────────────────────────────────────────────
 
-    const valor = this.form.getRawValue();
-    if (!valor.codigo.trim() && !valor.etiqueta.trim()) return lista;
-
-    const id = this.editandoId() ?? 'borrador-filtro';
-    const ancho = Number(valor.anchoPx);
-
-    const borrador: UiFiltro = {
-      id,
-      pantallaId: this.pantallaId(),
-      codigo: valor.codigo.trim().toUpperCase() || 'BORRADOR',
-      etiqueta: valor.etiqueta.trim() || 'Filtro',
-      tipoControl: valor.tipoControl,
-      campoQuery: valor.campoQuery.trim() || 'busqueda',
-      operador: valor.operador,
-      orden: Number(valor.orden) || 0,
-      anchoPx: valor.anchoPx && Number.isFinite(ancho) ? ancho : null,
-      placeholder: valor.placeholder.trim() || null,
-      fuenteTipo: valor.fuenteTipo,
-      fuenteRef: valor.fuenteRef.trim() || null,
-      fuenteValorCampo: valor.fuenteValorCampo.trim() || null,
-      fuenteTextoCampo: valor.fuenteTextoCampo.trim() || null,
-      valorPorDefecto: valor.valorPorDefecto.trim() || null,
-      dependerDeFiltroId: valor.dependerDeFiltroId || null,
-      limpiarSiNoCoincide: valor.limpiarSiNoCoincide,
-      visible: valor.visible,
-      activo: valor.activo,
-    };
-
-    return [...lista.filter((filtro) => filtro.id !== id), borrador];
+  textoDependencia(filtro: ModuloFiltroBorrador): string {
+    if (!filtro.dependerDeClave) return '—';
+    const padre = this.filtros().find((item) => item.clave === filtro.dependerDeClave);
+    return padre ? padre.etiqueta || padre.codigo || 'filtro sin nombre' : 'filtro inexistente';
   }
 
-  get editando(): UiFiltro | null {
-    const id = this.editandoId();
-    return id ? this.filtros().find((filtro) => filtro.id === id) ?? null : null;
+  /** Filtros que pueden ser padre de `filtro` (sin ciclos). */
+  filtrosPadre(filtro: ModuloFiltroBorrador): ModuloFiltroBorrador[] {
+    return this.filtros().filter(
+      (otro) =>
+        otro.clave !== filtro.clave && !this.esDescendiente(otro, filtro)
+    );
   }
 
-  get requiereFuenteRef(): boolean {
-    const fuente = this.form.controls.fuenteTipo.value;
-    return fuente === 'CATALOGO' || fuente === 'ENDPOINT' || fuente === 'DEPENDIENTE';
+  ver(filtro: ModuloFiltroBorrador): void {
+    this.modal.set({ filtro, modo: 'ver' });
   }
 
-  permitidosDepends(): UiFiltro[] {
-    const id = this.editandoId();
-    return this.filtros().filter((filtro) => filtro.id !== id);
-  }
-
-  textoDependencia(filtro: UiFiltro): string {
-    if (!filtro.dependerDeFiltroId) return '—';
-
-    const padre = this.filtros().find((item) => item.id === filtro.dependerDeFiltroId);
-    return padre ? padre.etiqueta : 'filtro inexistente';
+  editar(filtro: ModuloFiltroBorrador): void {
+    if (!this.puedeEditar() || this.ocupado()) return;
+    this.abrir(filtro, 'editar');
   }
 
   nuevo(): void {
-    this.abierto.set(true);
-    this.editandoId.set(null);
-    this.form.reset({
+    if (!this.puedeCrear() || this.ocupado()) return;
+
+    const filtro: ModuloFiltroBorrador = {
+      clave: nuevaClave('filtro'),
       codigo: '',
       etiqueta: '',
       tipoControl: 'TEXTO',
       campoQuery: '',
       operador: 'LIKE',
       orden: this.filtros().length + 1,
-      anchoPx: '',
+      anchoPx: null,
       placeholder: '',
-      fuenteTipo: 'ENDPOINT',
+      fuenteTipo: 'MODULO',
       fuenteRef: '',
       fuenteValorCampo: '',
       fuenteTextoCampo: '',
       valorPorDefecto: '',
-      dependerDeFiltroId: '',
+      dependerDeClave: '',
       limpiarSiNoCoincide: true,
       visible: true,
       activo: true,
-    });
-  }
-
-  editar(filtro: UiFiltro): void {
-    this.abierto.set(true);
-    this.editandoId.set(filtro.id);
-    this.form.reset({
-      codigo: filtro.codigo,
-      etiqueta: filtro.etiqueta,
-      tipoControl: filtro.tipoControl,
-      campoQuery: filtro.campoQuery,
-      operador: filtro.operador,
-      orden: filtro.orden,
-      anchoPx: filtro.anchoPx === null ? '' : String(filtro.anchoPx),
-      placeholder: filtro.placeholder ?? '',
-      fuenteTipo: filtro.fuenteTipo,
-      fuenteRef: filtro.fuenteRef ?? '',
-      fuenteValorCampo: filtro.fuenteValorCampo ?? '',
-      fuenteTextoCampo: filtro.fuenteTextoCampo ?? '',
-      valorPorDefecto: filtro.valorPorDefecto ?? '',
-      dependerDeFiltroId: filtro.dependerDeFiltroId ?? '',
-      limpiarSiNoCoincide: filtro.limpiarSiNoCoincide,
-      visible: filtro.visible,
-      activo: filtro.activo,
-    });
-  }
-
-  enviar(): void {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const valor = this.form.getRawValue();
-    const ancho = Number(valor.anchoPx);
-
-    const dto: Record<string, unknown> = {
-      pantallaId: this.pantallaId(),
-      codigo: valor.codigo.trim().toUpperCase(),
-      etiqueta: valor.etiqueta.trim(),
-      tipoControl: valor.tipoControl,
-      campoQuery: valor.campoQuery.trim(),
-      operador: valor.operador,
-      orden: Number(valor.orden) || 0,
-      anchoPx: valor.anchoPx && Number.isFinite(ancho) ? ancho : null,
-      placeholder: valor.placeholder.trim() || null,
-      fuenteTipo: valor.fuenteTipo,
-      fuenteRef: valor.fuenteRef.trim() || null,
-      fuenteValorCampo: valor.fuenteValorCampo.trim() || null,
-      fuenteTextoCampo: valor.fuenteTextoCampo.trim() || null,
-      valorPorDefecto: valor.valorPorDefecto.trim() || null,
-      dependerDeFiltroId: valor.dependerDeFiltroId || null,
-      limpiarSiNoCoincide: valor.limpiarSiNoCoincide,
-      visible: valor.visible,
-      activo: valor.activo,
     };
 
-    this.guardar.emit({
-      recurso: 'filtros',
-      id: this.editandoId() ?? undefined,
-      dto,
-    });
+    this.abrir(filtro, 'editar');
+    this.renumerarLista([...this.filtros(), filtro]);
   }
 
-  pedirEliminar(filtro: UiFiltro): void {
-    if (window.confirm(`Se eliminará (lógicamente) el filtro "${filtro.codigo}".`)) {
-      this.eliminar.emit({ recurso: 'filtros', id: filtro.id });
+  quitar(filtro: ModuloFiltroBorrador): void {
+    if (!this.puedeEliminar() || this.ocupado()) return;
+
+    const etiqueta = filtro.codigo || filtro.etiqueta || 'sin código';
+    if (!window.confirm(`Se quitará el filtro "${etiqueta}".`)) return;
+
+    const lista = this.filtros().filter((item) => item.clave !== filtro.clave);
+    for (const item of lista) {
+      if (item.dependerDeClave === filtro.clave) item.dependerDeClave = '';
     }
+
+    if (this.modal()?.filtro.clave === filtro.clave) this.modal.set(null);
+    this.renumerarLista(lista);
   }
 
   cerrar(): void {
-    this.abierto.set(false);
-    this.editandoId.set(null);
+    this.modal.set(null);
+    this.renumerarLista(this.filtros());
+  }
+
+  // ── Resumen (modo Ver) ────────────────────────────────────────────────────
+
+  resumenFiltro(
+    filtro: ModuloFiltroBorrador
+  ): Array<{ etiqueta: string; valor: string }> {
+    return [
+      { etiqueta: 'Código', valor: filtro.codigo || '—' },
+      { etiqueta: 'Etiqueta', valor: filtro.etiqueta || '—' },
+      { etiqueta: 'Control', valor: filtro.tipoControl },
+      { etiqueta: 'Campo query', valor: filtro.campoQuery || '—' },
+      { etiqueta: 'Operador', valor: filtro.operador },
+      {
+        etiqueta: 'Fuente',
+        valor: `${filtro.fuenteTipo}${filtro.fuenteRef ? ' · ' + filtro.fuenteRef : ''}`,
+      },
+      { etiqueta: 'Campo valor', valor: filtro.fuenteValorCampo || 'id (por defecto)' },
+      { etiqueta: 'Campo texto', valor: filtro.fuenteTextoCampo || 'nombre (por defecto)' },
+      { etiqueta: 'Valor por defecto', valor: filtro.valorPorDefecto || '—' },
+      { etiqueta: 'Depende de', valor: this.textoDependencia(filtro) },
+      {
+        etiqueta: 'Limpiar si no coincide',
+        valor: filtro.limpiarSiNoCoincide ? 'Sí' : 'No',
+      },
+      { etiqueta: 'Orden', valor: String(filtro.orden) },
+      { etiqueta: 'Ancho', valor: filtro.anchoPx ? `${filtro.anchoPx}px` : 'Automático' },
+      { etiqueta: 'Placeholder', valor: filtro.placeholder || '—' },
+      { etiqueta: 'Visible', valor: filtro.visible ? 'Sí' : 'No' },
+      { etiqueta: 'Activo', valor: filtro.activo ? 'Sí' : 'No' },
+    ];
+  }
+
+  // ── Ayudas de fuente (compartidas con el modal) ───────────────────────────
+
+  /** `MODULO`/`FUNCIONALIDAD` no exigen `fuenteRef`: vacío = todos. */
+  fuenteRefOpcional(filtro: ModuloFiltroBorrador): boolean {
+    return filtro.fuenteTipo === 'MODULO' || filtro.fuenteTipo === 'FUNCIONALIDAD';
+  }
+
+  fuenteRefPlaceholder(filtro: ModuloFiltroBorrador): string {
+    switch (filtro.fuenteTipo) {
+      case 'MODULO':
+        return 'Todos los Módulos';
+      case 'FUNCIONALIDAD':
+        return 'Todas las Funcionalidades';
+      case 'CATALOGO':
+        return 'Código del catálogo (p. ej. SUCURSALES)';
+      case 'ENDPOINT':
+        return '/ruta/del/endpoint';
+      case 'DEPENDIENTE':
+        return '/ruta/dependiente';
+      default:
+        return '';
+    }
+  }
+
+  textoFuenteFiltro(filtro: ModuloFiltroBorrador): string {
+    switch (filtro.fuenteTipo) {
+      case 'MODULO':
+        return 'Sin referencia se listan Todos los Módulos. Es un valor por defecto del frontend: no altera el backend.';
+      case 'FUNCIONALIDAD':
+        return 'Sin referencia se listan Todas las Funcionalidades. Es un valor por defecto del frontend: no altera el backend.';
+      case 'CATALOGO':
+        return 'Código del catálogo; las opciones se leen de /catalogos/codigo/:codigo/opciones.';
+      case 'ENDPOINT':
+        return 'Ruta relativa (sin /v1) que devuelve las opciones del filtro.';
+      case 'DEPENDIENTE':
+        return 'Ruta que recibe el valor del filtro padre como parámetro de consulta.';
+      default:
+        return '';
+    }
+  }
+
+  // ── Internos ──────────────────────────────────────────────────────────────
+
+  private abrir(filtro: ModuloFiltroBorrador, modo: ModoFiltro): void {
+    this.filtroRecienAbierto = filtro.clave;
+    this.modal.set({ filtro, modo });
+    if (modo !== 'editar') return;
+
+    this.form.reset(
+      {
+        codigo: filtro.codigo,
+        etiqueta: filtro.etiqueta,
+        tipoControl: filtro.tipoControl,
+        campoQuery: filtro.campoQuery,
+        operador: filtro.operador,
+        orden: filtro.orden,
+        anchoPx: filtro.anchoPx === null ? '' : String(filtro.anchoPx),
+        placeholder: filtro.placeholder,
+        fuenteTipo: filtro.fuenteTipo,
+        fuenteRef: filtro.fuenteRef,
+        fuenteValorCampo: filtro.fuenteValorCampo,
+        fuenteTextoCampo: filtro.fuenteTextoCampo,
+        valorPorDefecto: filtro.valorPorDefecto,
+        dependerDeClave: filtro.dependerDeClave,
+        limpiarSiNoCoincide: filtro.limpiarSiNoCoincide,
+        visible: filtro.visible,
+        activo: filtro.activo,
+      },
+      { emitEvent: false }
+    );
+  }
+
+  private aplicarFormulario(): void {
+    const estado = this.modal();
+    if (!estado || estado.modo !== 'editar') return;
+
+    const valor = this.form.getRawValue();
+    const orden = Math.max(1, Math.floor(Number(valor.orden) || 1));
+    if (valor.orden !== orden) {
+      this.form.controls.orden.setValue(orden, { emitEvent: false });
+    }
+
+    const ancho = Number(valor.anchoPx);
+    const filtro = estado.filtro;
+
+    filtro.codigo = valor.codigo.trim().toUpperCase();
+    filtro.etiqueta = valor.etiqueta.trim();
+    filtro.tipoControl = valor.tipoControl;
+    filtro.campoQuery = valor.campoQuery.trim();
+    filtro.operador = valor.operador;
+    filtro.orden = orden;
+    filtro.anchoPx = valor.anchoPx && Number.isFinite(ancho) ? ancho : null;
+    filtro.placeholder = valor.placeholder.trim();
+    filtro.fuenteTipo = valor.fuenteTipo;
+    filtro.fuenteRef = valor.fuenteRef.trim();
+    filtro.fuenteValorCampo = valor.fuenteValorCampo.trim();
+    filtro.fuenteTextoCampo = valor.fuenteTextoCampo.trim();
+    filtro.valorPorDefecto = valor.valorPorDefecto.trim();
+    filtro.dependerDeClave = valor.dependerDeClave;
+    filtro.limpiarSiNoCoincide = valor.limpiarSiNoCoincide;
+    filtro.visible = valor.visible;
+    filtro.activo = valor.activo;
+
+    // Nueva referencia para que el listado y el computed se actualicen en vivo.
+    this.cambio.emit([...this.filtros()]);
+  }
+
+  /** Ordena por `orden`, renumera 1..n y emite la lista. */
+  private renumerarLista(lista: ModuloFiltroBorrador[]): void {
+    const ordenados = [...lista].sort(
+      (a, b) => a.orden - b.orden || a.clave.localeCompare(b.clave)
+    );
+    ordenados.forEach((filtro, indice) => {
+      filtro.orden = indice + 1;
+    });
+
+    const actual = this.modal();
+    if (actual?.modo === 'editar') {
+      this.form.controls.orden.setValue(actual.filtro.orden, { emitEvent: false });
+      this.form.controls.dependerDeClave.setValue(actual.filtro.dependerDeClave, {
+        emitEvent: false,
+      });
+    }
+
+    this.cambio.emit(ordenados);
+  }
+
+  private esDescendiente(
+    candidato: ModuloFiltroBorrador,
+    ancestro: ModuloFiltroBorrador
+  ): boolean {
+    const visitados = new Set<string>();
+    let actual: ModuloFiltroBorrador | undefined = candidato;
+
+    while (actual?.dependerDeClave && !visitados.has(actual.clave)) {
+      visitados.add(actual.clave);
+      if (actual.dependerDeClave === ancestro.clave) return true;
+      actual = this.filtros().find(
+        (item) => item.clave === actual?.dependerDeClave
+      );
+    }
+
+    return false;
   }
 }

@@ -233,27 +233,31 @@ export function moduloDesdeEntidades(
 
   const claveFiltro = (id: string | null): string => (id ? `filtro:${id}` : '');
 
-  const filtrosBorrador: ModuloFiltroBorrador[] = filtros.map((filtro) => ({
-    clave: `filtro:${filtro.id}`,
-    id: filtro.id,
-    codigo: filtro.codigo,
-    etiqueta: filtro.etiqueta,
-    tipoControl: filtro.tipoControl,
-    campoQuery: filtro.campoQuery,
-    operador: filtro.operador,
-    orden: filtro.orden,
-    anchoPx: filtro.anchoPx,
-    placeholder: filtro.placeholder ?? '',
-    fuenteTipo: filtro.fuenteTipo,
-    fuenteRef: filtro.fuenteRef ?? '',
-    fuenteValorCampo: filtro.fuenteValorCampo ?? '',
-    fuenteTextoCampo: filtro.fuenteTextoCampo ?? '',
-    valorPorDefecto: filtro.valorPorDefecto ?? '',
-    dependerDeClave: claveFiltro(filtro.dependerDeFiltroId),
-    limpiarSiNoCoincide: filtro.limpiarSiNoCoincide,
-    visible: filtro.visible,
-    activo: filtro.activo,
-  }));
+  // Se ordena por `orden` y se renumera 1..n: el backend admite 0/duplicados y
+  // el asistente trabaja con una secuencia limpia y sin huecos.
+  const filtrosBorrador: ModuloFiltroBorrador[] = [...filtros]
+    .sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
+    .map((filtro, indice) => ({
+      clave: `filtro:${filtro.id}`,
+      id: filtro.id,
+      codigo: filtro.codigo,
+      etiqueta: filtro.etiqueta,
+      tipoControl: filtro.tipoControl,
+      campoQuery: filtro.campoQuery,
+      operador: filtro.operador,
+      orden: indice + 1,
+      anchoPx: filtro.anchoPx,
+      placeholder: filtro.placeholder ?? '',
+      fuenteTipo: filtro.fuenteTipo,
+      fuenteRef: filtro.fuenteRef ?? '',
+      fuenteValorCampo: filtro.fuenteValorCampo ?? '',
+      fuenteTextoCampo: filtro.fuenteTextoCampo ?? '',
+      valorPorDefecto: filtro.valorPorDefecto ?? '',
+      dependerDeClave: claveFiltro(filtro.dependerDeFiltroId),
+      limpiarSiNoCoincide: filtro.limpiarSiNoCoincide,
+      visible: filtro.visible,
+      activo: filtro.activo,
+    }));
 
   return {
     menu: menu

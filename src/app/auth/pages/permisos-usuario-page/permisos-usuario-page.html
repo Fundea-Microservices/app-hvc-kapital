@@ -1,3 +1,4 @@
+@if (!embebido()) {
 <nav class="mb-4" aria-label="breadcrumb">
     <ol class="flex flex-wrap text-sm text-primary-dark">
         <li class="flex items-center">
@@ -9,14 +10,17 @@
         </li>
     </ol>
 </nav>
+}
 
-<div class="shadow rounded-lg border border-primary-light">
+<div [class]="embebido() ? '' : 'shadow rounded-lg border border-primary-light'">
+    @if (!embebido()) {
     <div class="flex items-center justify-between px-4 py-3 border-b border-primary-light">
         <h2 class="text-lg font-semibold text-primary-dark">Permisos por usuario</h2>
         <span class="text-xs text-primary-light">Permisos directos del usuario (sus permisos de rol no se modifican aquí)</span>
     </div>
+    }
 
-    <div class="p-4 space-y-4">
+    <div [class]="embebido() ? 'space-y-4' : 'p-4 space-y-4'">
         <!-- Autocomplete de usuario -->
         <div class="max-w-md">
             <label class="block text-sm font-medium mb-1 text-primary-dark">Usuario</label>
@@ -210,6 +214,7 @@
     </div>
 </div>
 
+@if (!embebido()) {
 <!-- MODAL AUTORIZACIÓN (flujo 428 — PIN del supervisor) -->
 <app-modal-autorizacion
     [permisoCodigo]="autorizacionService.datosAutorizacion()?.permisoCodigo || ''"
@@ -217,3 +222,4 @@
     [isLoading]="autorizacionService.procesando()"
     (confirm)="autorizacionService.confirmarAutorizacion($event)"
     (cancel)="autorizacionService.cerrarModal()" />
+}

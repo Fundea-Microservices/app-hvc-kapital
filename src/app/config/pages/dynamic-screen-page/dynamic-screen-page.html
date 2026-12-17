@@ -1,6 +1,13 @@
 <app-dynamic-screen
+  #pantallaDinamica
   [codigo]="codigo()"
   (accionDelegada)="alAccionDelegada($event)" />
+
+<!-- Host centralizado de modales registrados (DYNAMIC_UI_MODALES) -->
+<app-dynamic-ui-modal-host
+  [solicitud]="solicitudModal()"
+  (guardar)="guardarModal($event)"
+  (cerrado)="cerrarModal()" />
 
 <!-- Modal de Autorización (flujo 428 de las acciones administrativas) -->
 <app-modal-autorizacion

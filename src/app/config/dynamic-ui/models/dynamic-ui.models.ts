@@ -230,6 +230,13 @@ export interface UiCuerpo extends ConPermisoCodigo {
  * Los elementos cuyo permiso no tiene el usuario ya fueron excluidos por el
  * backend; el cliente no debe re-filtrar por `permisoCodigo`.
  */
+/** Catálogo de apoyo para resolver columnas LOOKUP (bloque `lookups`). */
+export interface UiLookupConfig {
+  endpoint: string;
+  valor: string;
+  texto: string;
+}
+
 export interface UiConfigResuelta {
   version: number;
   actualizadoEn: string | null;
@@ -240,6 +247,8 @@ export interface UiConfigResuelta {
   botones: UiBoton[];
   filtros: UiFiltro[];
   cuerpos: UiCuerpo[];
+  /** Catálogos de apoyo opcionales declarados por el backend (§6.3). */
+  lookups?: Record<string, UiLookupConfig>;
 }
 
 /** Respuesta de `GET /v1/ui/version`. */
@@ -272,6 +281,51 @@ export interface UiEventoAccion {
   accion: UiAccion;
   fila?: UiFila;
   cuerpo?: UiCuerpo;
+}
+
+/** Contexto que recibe un manejador de cliente registrado (`manejadorCodigo`). */
+export interface UiContextoAccionCliente {
+  accion: UiAccion;
+  fila?: UiFila;
+  cuerpo?: UiCuerpo;
+  pantalla: UiPantalla | null;
+  filtros: Record<string, unknown>;
+  /** `parametrosJson` de la acción con placeholders `{{fila.x}}`/`{{filtros.x}}` resueltos. */
+  parametros: Record<string, unknown>;
+  abrirModal: (codigo: string, opciones?: UiOpcionesModal) => void;
+  recargar: () => void;
+}
+
+/** Contexto que recibe un modal registrado al construirse sus inputs. */
+export interface UiContextoModal {
+  accion: UiAccion | null;
+  fila?: UiFila;
+  cuerpo?: UiCuerpo;
+  pantalla: UiPantalla | null;
+  filtros: Record<string, unknown>;
+  parametros: Record<string, unknown>;
+  datos?: Record<string, unknown>;
+}
+
+/** Opciones para abrir un modal desde un manejador o acción de cliente. */
+export interface UiOpcionesModal {
+  titulo?: string;
+  fila?: UiFila;
+  cuerpo?: UiCuerpo;
+  datos?: Record<string, unknown>;
+}
+
+/** Solicitud de apertura de un modal del shell dinámico. */
+export interface UiSolicitudModal {
+  codigo: string;
+  titulo?: string;
+  contexto: UiContextoModal;
+}
+
+/** Evento emitido por el host cuando el modal registrado emite `save`. */
+export interface UiEventoGuardarModal {
+  valor: unknown;
+  solicitud: UiSolicitudModal;
 }
 
 /** Respuesta estándar del backend. */

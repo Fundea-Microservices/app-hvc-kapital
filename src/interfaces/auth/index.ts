@@ -1,10 +1,9 @@
 import type { IConfigFuncionalidad } from '../config';
 
 export interface IPuesto {
-    id?: string;        // UUID del puesto
-    nombre: string;    // Nombre del puesto
-    // Relaciones
-    usuarios?: IUsuario[];  // Usuarios asociados al puesto
+    id?: string;        // UUID del puesto organizacional
+    nombre: string;     // Nombre / etiqueta del puesto
+    codigo?: string;    // Código del puesto organizacional
 }
 
 export interface ISucursal {
@@ -35,6 +34,16 @@ export interface IUsuario {
   apellido3?: string | null;     // Tercer apellido
   documento?: string | null;     // Número de documento de identificación
   tipoDocumento?: string | null; // Tipo de documento (ej. DPI)
+  sexoId?: string | null;        // UUID de opción del catálogo SEXO
+  identificacionTributaria?: string | null;
+  fechaNacimiento?: string | null; // YYYY-MM-DD
+  direccion?: string | null;
+  codigoEmpleado?: string | null;
+  areaId?: string | null;        // UUID de opción del catálogo AREA_UNIDAD
+  fechaIngreso?: string | null;  // YYYY-MM-DD
+  paisId?: string | null;        // UUID de opción del catálogo PAIS
+  departamentoId?: string | null; // UUID de opción del catálogo DEPARTAMENTO
+  municipioId?: string | null;   // UUID de opción del catálogo MUNICIPIO
   userName: string;              // Nombre de usuario (único)
   clave: string;                 // Contraseña (hash)
   correo: string;                // Correo electrónico (único)

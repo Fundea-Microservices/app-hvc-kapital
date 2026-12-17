@@ -6,6 +6,7 @@ import {
   OnInit,
   computed,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -32,6 +33,7 @@ import { CatalogoService } from '../../../../services/auth/catalogo.service';
 import { AutorizacionService } from '../../../../services/auth/autorizacion.service';
 import { AuthService } from '../../../../services/auth/auth.service';
 import { EstructuraOrganizacionalService } from '../../../../services/config/estructura-organizacional.service';
+import { UiCuerpo } from '../../dynamic-ui/models/dynamic-ui.models';
 import {
   LAYOUT_POR_DEFECTO,
   TEMA_HVC,
@@ -65,6 +67,9 @@ const RECURSO = 'estructura-organizacional';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export default class EstructuraOrganizacionalPageComponent implements OnInit {
+  cuerpo = input<UiCuerpo | null>(null);
+  readonly embebido = computed(() => this.cuerpo() !== null);
+
   private readonly estructuraService = inject(EstructuraOrganizacionalService);
   private readonly catalogoService = inject(CatalogoService);
   private readonly authService = inject(AuthService);

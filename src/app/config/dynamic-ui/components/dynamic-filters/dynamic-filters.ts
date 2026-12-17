@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   effect,
   inject,
   input,
@@ -17,8 +16,11 @@ import { UiFiltro, UiOpcionFiltro } from '../../models/dynamic-ui.models';
  * Barra de filtros gobernada por `ui.UiFiltro`.
  *
  * - Carga las opciones de cada `SELECT` desde `fuenteTipo`/`fuenteRef`.
- * - Respeta la cascada `dependerDeFiltroId`: el hijo se habilita cuando el
- *   padre tiene valor y sus opciones se recargan al cambiar el padre.
+ * - Los filtros dependientes permanecen visibles y habilitados: al iniciar
+ *   cargan todas sus opciones y, cuando el padre cambia, las recargan
+ *   enviando el valor del padre con la `campoQuery` de este.
+ * - `limpiarSiNoCoincide` decide si el hijo conserva su valor cuando deja de
+ *   existir en las nuevas opciones (true = solo conserva si sigue existiendo).
  * - Emite los valores indexados por `campoQuery`, listos para el endpoint
  *   de datos del cuerpo.
  */
@@ -41,14 +43,14 @@ export class DynamicFiltersComponent {
   opciones = signal<Record<string, UiOpcionFiltro[]>>({});
   cargando = signal<Record<string, boolean>>({});
 
-  /** Sólo se muestran filtros cuyo padre (si existe) ya tiene valor. */
-  visibles = computed<UiFiltro[]>(() => {
-    const valores = this.valores();
-    return this.filtros().filter((filtro) => this.padreConValor(filtro, valores));
-  });
-
   /** Firma de la configuración ya inicializada (evita reiniciar por identidad). */
   private firmaInicializada = '';
+
+  /** Token por filtro para descartar respuestas de opciones obsoletas. */
+  private readonly solicitudes = new Map<string, number>();
+
+  /** Secuencia global de cambios para no emitir estados viejos. */
+  private cambioSeq = 0;
 
   constructor() {
     effect(() => {
@@ -60,8 +62,11 @@ export class DynamicFiltersComponent {
           f.tipoControl,
           f.fuenteTipo,
           f.fuenteRef,
+          f.fuenteValorCampo,
+          f.fuenteTextoCampo,
           f.dependerDeFiltroId,
           f.valorPorDefecto,
+          f.limpiarSiNoCoincide,
         ])
       );
 
@@ -89,14 +94,24 @@ export class DynamicFiltersComponent {
    * Los filtros de `MODULO` y `FUNCIONALIDAD` sin referencia listan todo el
    * catálogo, así que la opción vacía lo dice explícitamente.
    */
+  /** `true` si el filtro depende de otro que aún no tiene valor. */
+  padreSinValor(filtro: UiFiltro): boolean {
+    if (!filtro.dependerDeFiltroId) return false;
+    const padre = this.filtros().find((f) => f.id === filtro.dependerDeFiltroId);
+    if (!padre) return false;
+    const valor = this.valores()[padre.codigo];
+    return (
+      valor === undefined ||
+      valor === null ||
+      valor === '' ||
+      (Array.isArray(valor) && valor.length === 0)
+    );
+  }
+
   textoVacio(filtro: UiFiltro): string {
     if (filtro.fuenteTipo === 'MODULO') return 'Todos los Módulos';
     if (filtro.fuenteTipo === 'FUNCIONALIDAD') return 'Todas las Funcionalidades';
     return filtro.etiqueta;
-  }
-
-  habilitado(filtro: UiFiltro): boolean {
-    return this.padreConValor(filtro, this.valores());
   }
 
   valorDe(filtro: UiFiltro): string {
@@ -123,31 +138,35 @@ export class DynamicFiltersComponent {
   alCambiarRango(filtro: UiFiltro, indice: 0 | 1, valor: string): void {
     const rango = this.rangoDe(filtro);
     rango[indice] = valor;
-    this.alCambiar(filtro, rango);
+    void this.alCambiar(filtro, rango);
   }
 
-  alCambiar(filtro: UiFiltro, valor: unknown): void {
+  async alCambiar(filtro: UiFiltro, valor: unknown): Promise<void> {
+    const secuencia = ++this.cambioSeq;
     const valores = { ...this.valores(), [filtro.codigo]: valor };
-
-    // Cascada: los hijos se limpian y recargan sus opciones.
-    for (const hijo of this.hijosDe(filtro.id)) {
-      valores[hijo.codigo] = '';
-      void this.cargarOpciones(hijo, valores);
-    }
-
     this.valores.set(valores);
+
+    await this.actualizarDependientes(filtro, valores);
+    if (secuencia !== this.cambioSeq) return;
+
+    this.valores.set({ ...valores });
     this.emitir(valores);
   }
 
   limpiar(): void {
+    this.cambioSeq += 1;
+
     const valores: Record<string, unknown> = {};
     for (const filtro of this.filtros()) {
       valores[filtro.codigo] = '';
     }
+
     this.valores.set(valores);
+    this.opciones.set({});
+    this.solicitudes.clear();
 
     for (const filtro of this.filtros()) {
-      if (!filtro.dependerDeFiltroId) void this.cargarOpciones(filtro, valores);
+      void this.cargarOpciones(filtro, valores);
     }
 
     this.emitir(valores);
@@ -163,6 +182,8 @@ export class DynamicFiltersComponent {
   // ── Internos ──────────────────────────────────────────────────────────────
 
   private async inicializar(filtros: UiFiltro[]): Promise<void> {
+    const secuencia = ++this.cambioSeq;
+
     const valores: Record<string, unknown> = {};
     for (const filtro of filtros) {
       valores[filtro.codigo] = filtro.valorPorDefecto ?? '';
@@ -170,23 +191,72 @@ export class DynamicFiltersComponent {
 
     this.valores.set(valores);
     this.opciones.set({});
+    this.solicitudes.clear();
 
-    for (const filtro of filtros) {
-      if (!filtro.dependerDeFiltroId) {
-        await this.cargarOpciones(filtro, valores);
+    // Todos los filtros (incluidos los dependientes) cargan sus opciones; los
+    // hijos reciben el valor por defecto del padre si lo tuviera.
+    await Promise.all(
+      filtros.map((filtro) => this.cargarOpciones(filtro, valores))
+    );
+
+    if (secuencia !== this.cambioSeq) return;
+    this.emitir(valores);
+  }
+
+  /**
+   * Recarga las opciones de los hijos directos y decide si conservan su valor.
+   *
+   * - `limpiarSiNoCoincide = true`: conserva el valor solo si sigue existiendo
+   *   en las nuevas opciones (en multiselección descarta los ausentes).
+   * - `limpiarSiNoCoincide = false`: conserva el valor aunque no exista.
+   *
+   * La actualización es recursiva para cascadas de más de dos niveles.
+   */
+  private async actualizarDependientes(
+    padre: UiFiltro,
+    valores: Record<string, unknown>
+  ): Promise<void> {
+    for (const hijo of this.hijosDe(padre.id)) {
+      const valorPrevio = valores[hijo.codigo];
+      const opciones = await this.cargarOpciones(hijo, valores);
+      if (!opciones) continue;
+
+      if (hijo.limpiarSiNoCoincide) {
+        valores[hijo.codigo] = this.conservarSiExiste(valorPrevio, opciones);
       }
+
+      await this.actualizarDependientes(hijo, valores);
+    }
+  }
+
+  private conservarSiExiste(
+    valor: unknown,
+    opciones: UiOpcionFiltro[]
+  ): unknown {
+    if (valor === undefined || valor === null || valor === '') return valor;
+
+    const disponibles = new Set(opciones.map((opcion) => opcion.valor));
+
+    if (Array.isArray(valor)) {
+      const vigentes = valor
+        .map((item) => String(item))
+        .filter((item) => disponibles.has(item));
+      return vigentes.length > 0 ? vigentes : '';
     }
 
-    this.emitir(valores);
+    return disponibles.has(String(valor)) ? valor : '';
   }
 
   private async cargarOpciones(
     filtro: UiFiltro,
     valores: Record<string, unknown>
-  ): Promise<void> {
+  ): Promise<UiOpcionFiltro[] | null> {
     if (filtro.tipoControl !== 'SELECT' && filtro.tipoControl !== 'SELECT_MULTIPLE') {
-      return;
+      return [];
     }
+
+    const secuencia = (this.solicitudes.get(filtro.codigo) ?? 0) + 1;
+    this.solicitudes.set(filtro.codigo, secuencia);
 
     this.cargando.update((mapa) => ({ ...mapa, [filtro.codigo]: true }));
     const opciones = await this.uiService.cargarOpciones(
@@ -195,19 +265,12 @@ export class DynamicFiltersComponent {
       valores
     );
 
+    // Una respuesta vieja no debe pisar las opciones de una selección más reciente.
+    if (this.solicitudes.get(filtro.codigo) !== secuencia) return null;
+
     this.opciones.update((mapa) => ({ ...mapa, [filtro.codigo]: opciones }));
     this.cargando.update((mapa) => ({ ...mapa, [filtro.codigo]: false }));
-  }
-
-  private padreConValor(
-    filtro: UiFiltro,
-    valores: Record<string, unknown>
-  ): boolean {
-    if (!filtro.dependerDeFiltroId) return true;
-    const padre = this.filtros().find((f) => f.id === filtro.dependerDeFiltroId);
-    if (!padre) return true;
-    const valor = valores[padre.codigo];
-    return valor !== undefined && valor !== null && valor !== '';
+    return opciones;
   }
 
   private hijosDe(filtroId: string): UiFiltro[] {
@@ -217,7 +280,7 @@ export class DynamicFiltersComponent {
   private emitir(valores: Record<string, unknown>): void {
     const salida: Record<string, unknown> = {};
 
-    for (const filtro of this.visibles()) {
+    for (const filtro of this.filtros()) {
       const valor = valores[filtro.codigo];
       if (valor === undefined || valor === null || valor === '') continue;
       if (Array.isArray(valor) && valor.length === 0) continue;

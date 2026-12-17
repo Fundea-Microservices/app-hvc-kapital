@@ -1,3 +1,4 @@
+@if (!embebido()) {
 <nav class="mb-4" aria-label="breadcrumb">
   <ol class="flex flex-wrap text-sm text-primary-dark">
     <li class="flex items-center">
@@ -11,13 +12,16 @@
     <li class="flex items-center text-primary-light">Accesos</li>
   </ol>
 </nav>
+}
 
-<div class="shadow rounded-lg border border-primary-light">
+<div [class]="embebido() ? '' : 'shadow rounded-lg border border-primary-light'">
+  @if (!embebido()) {
   <div class="flex items-center justify-between px-4 py-3 border-b border-primary-light">
     <h2 class="text-lg font-semibold text-primary-dark">Asignación de accesos por rol</h2>
   </div>
+  }
 
-  <div class="p-4 space-y-4">
+  <div [class]="embebido() ? 'space-y-4' : 'p-4 space-y-4'">
     <!-- Select de roles -->
     <div>
       <label class="block text-sm font-medium mb-1 text-primary-dark">Rol</label>
@@ -208,6 +212,7 @@
   </div>
 </div>
 
+@if (!embebido()) {
 <!-- Modal de Autorización -->
 <app-modal-autorizacion
   [permisoId]="autorizacionService.datosAutorizacion()?.permisoId || ''"
@@ -216,3 +221,4 @@
   (confirm)="autorizacionService.confirmarAutorizacion($event)"
   (cancel)="autorizacionService.cerrarModal()"
 />
+}

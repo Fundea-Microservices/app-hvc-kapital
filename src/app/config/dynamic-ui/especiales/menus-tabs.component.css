@@ -1,0 +1,45 @@
+.menu-btn-submenu {
+  background-color: var(--hvc-accent-orange);
+  transition: background-color 0.2s ease;
+}
+.menu-btn-submenu:hover {
+  background-color: var(--hvc-accent-gold);
+}
+
+.menu-btn-edit {
+  background-color: var(--hvc-accent-orange);
+  transition: background-color 0.2s ease;
+}
+.menu-btn-edit:hover {
+  background-color: var(--hvc-accent-gold);
+}
+
+.menu-btn-delete {
+  background-color: var(--hvc-danger);
+  transition: background-color 0.2s ease;
+}
+.menu-btn-delete:hover {
+  background-color: color-mix(in srgb, var(--hvc-danger) 80%, black);
+}
+
+.menu-tab {
+  color: var(--hvc-primary-light);
+  border-bottom: 2px solid transparent;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.menu-tab:hover {
+  color: var(--hvc-primary-dark);
+}
+.menu-tab.active {
+  color: var(--hvc-primary-dark);
+  border-bottom-color: var(--hvc-accent-orange);
+  font-weight: 600;
+}
+
+.menu-search-input {
+  border: 1px solid var(--hvc-primary-light);
+  --tw-ring-color: var(--hvc-primary);
+}
+.menu-search-input:focus {
+  border-color: var(--hvc-primary);
+}
