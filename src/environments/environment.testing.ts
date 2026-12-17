@@ -8,7 +8,11 @@ export const environment = {
     // Ambiente de ejecución: 'development' | 'testing' | 'production'.
     envName: 'testing',
     path: API_URL,
-    apiPath: (API_URL) + 'dev',
+    apiPath: (API_URL) + 'v1',
     tokenCheckInterval: 5, // minutos
     diasAtrasMovimientos: 1,
+    /** Activación del Frontend Dinámico: 'estatico' | 'hibrido' | 'dinamico'. */
+    uiDinamica: {
+        modo: 'dinamico' as 'estatico' | 'hibrido' | 'dinamico',
+    },
 };
