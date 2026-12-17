@@ -123,6 +123,7 @@ export const LAYOUTS_PANTALLA_UI = [
   'DOS_PANELES',
   'SOLO_LECTURA',
   'FORMULARIO',
+  'PESTANAS',
   'PERSONALIZADO',
 ] as const;
 
@@ -190,6 +191,7 @@ export const TIPOS_DATO_UI: UiColumna['tipoDato'][] = [
   'BOOLEAN_SWITCH',
   'BADGE',
   'CODIGO',
+  'ICONO',
 ];
 
 export const ALINEACIONES_UI: UiColumna['alineacion'][] = ['IZQ', 'CENTRO', 'DER'];

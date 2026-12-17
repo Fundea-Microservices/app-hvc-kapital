@@ -40,6 +40,8 @@ export interface ModuloMenuBorrador {
 export interface ModuloAccionBorrador {
   /** Clave temporal única dentro del payload. */
   clave: string;
+  /** Id real si la acción ya existía en el backend. */
+  id?: string;
   codigo: string;
   descripcion: string;
   tipo: UiAccion['tipo'];
@@ -47,12 +49,18 @@ export interface ModuloAccionBorrador {
   manejadorCodigo: string;
   endpoint: string;
   metodoHttp: string;
+  parametrosJson: string;
+  requiereConfirmacion: boolean;
+  confirmacionTitulo: string;
+  confirmacionTexto: string;
   activo: boolean;
 }
 
 export interface ModuloBotonBorrador {
   clave: string;
   id?: string;
+  /** Cuerpo/pestaña del botón. Null = global. */
+  cuerpoId: string | null;
   codigo: string;
   etiqueta: string;
   icono: string;
@@ -65,6 +73,9 @@ export interface ModuloBotonBorrador {
   accionClave: string | null;
   permisoId: string | null;
   tooltip: string;
+  visibleSiCampo: string;
+  visibleSiOperador: string;
+  visibleSiValor: string;
   soloEscritorio: boolean;
   visible: boolean;
   activo: boolean;
@@ -100,6 +111,7 @@ export interface ModuloCuerpoBorrador {
   campoIdFila: string;
   campoTotal: string;
   ordenPorDefecto: string;
+  paramsFijosJson: string;
   permisoId: string | null;
   orden: number;
   esPredeterminado: boolean;
@@ -111,6 +123,8 @@ export interface ModuloCuerpoBorrador {
 export interface ModuloFiltroBorrador {
   clave: string;
   id?: string;
+  /** Cuerpo/pestaña del filtro. Null = global. */
+  cuerpoId: string | null;
   codigo: string;
   etiqueta: string;
   tipoControl: UiFiltro['tipoControl'];
@@ -175,11 +189,13 @@ export function moduloDesdeEntidades(
   menu: UiMenuAdmin | null,
   botones: UiBoton[],
   filtros: UiFiltro[],
-  cuerpos: UiCuerpoAdmin[]
+  cuerpos: UiCuerpoAdmin[],
+  acciones: UiAccion[] = []
 ): ModuloBorrador {
   const botonesBorrador: ModuloBotonBorrador[] = botones.map((boton) => ({
     clave: `boton:${boton.id}`,
     id: boton.id,
+    cuerpoId: boton.cuerpoId ?? null,
     codigo: boton.codigo,
     etiqueta: boton.etiqueta,
     icono: boton.icono ?? '',
@@ -190,6 +206,9 @@ export function moduloDesdeEntidades(
     accionClave: null,
     permisoId: boton.permisoId,
     tooltip: boton.tooltip ?? '',
+    visibleSiCampo: boton.visibleSiCampo ?? '',
+    visibleSiOperador: boton.visibleSiOperador ?? '',
+    visibleSiValor: boton.visibleSiValor ?? '',
     soloEscritorio: boton.soloEscritorio,
     visible: boton.visible,
     activo: boton.activo,
@@ -208,6 +227,7 @@ export function moduloDesdeEntidades(
     campoIdFila: cuerpo.campoIdFila ?? '',
     campoTotal: cuerpo.campoTotal ?? '',
     ordenPorDefecto: cuerpo.ordenPorDefecto ?? '',
+    paramsFijosJson: cuerpo.paramsFijosJson ?? '',
     permisoId: cuerpo.permisoId,
     orden: cuerpo.orden,
     esPredeterminado: cuerpo.esPredeterminado,
@@ -231,6 +251,42 @@ export function moduloDesdeEntidades(
     })),
   }));
 
+  // El backend puede conservar cuerpos ocultos/inactivos marcados como
+  // predeterminados. El asistente exige un único predeterminado entre los
+  // cuerpos activos para no bloquear la edición de los pasos 4 y 5.
+  const activos = cuerpoBorrador.filter((cuerpo) => cuerpo.visible && cuerpo.activo);
+  const candidatos = activos.length > 0 ? activos : cuerpoBorrador;
+  const predeterminado = candidatos.find((cuerpo) => cuerpo.esPredeterminado) ?? candidatos[0];
+  for (const cuerpo of cuerpoBorrador) {
+    cuerpo.esPredeterminado = cuerpo === predeterminado;
+  }
+
+  // Las acciones existentes usadas por los botones del módulo se cargan al
+  // borrador para poder editarlas y para no perder sus parámetros al guardar.
+  const usadas = new Set(
+    botones
+      .map((boton) => boton.accionId)
+      .filter((id): id is string => typeof id === 'string' && !!id)
+  );
+  const accionesBorrador: ModuloAccionBorrador[] = acciones
+    .filter((accion) => usadas.has(accion.id))
+    .map((accion) => ({
+      clave: `accion:${accion.id}`,
+      id: accion.id,
+      codigo: accion.codigo,
+      descripcion: accion.descripcion ?? '',
+      tipo: accion.tipo,
+      ejecucion: accion.ejecucion,
+      manejadorCodigo: accion.manejadorCodigo ?? '',
+      endpoint: accion.endpoint ?? '',
+      metodoHttp: accion.metodoHttp ?? '',
+      parametrosJson: accion.parametrosJson ?? '',
+      requiereConfirmacion: accion.requiereConfirmacion,
+      confirmacionTitulo: accion.confirmacionTitulo ?? '',
+      confirmacionTexto: accion.confirmacionTexto ?? '',
+      activo: accion.activo,
+    }));
+
   const claveFiltro = (id: string | null): string => (id ? `filtro:${id}` : '');
 
   // Se ordena por `orden` y se renumera 1..n: el backend admite 0/duplicados y
@@ -240,6 +296,7 @@ export function moduloDesdeEntidades(
     .map((filtro, indice) => ({
       clave: `filtro:${filtro.id}`,
       id: filtro.id,
+      cuerpoId: filtro.cuerpoId ?? null,
       codigo: filtro.codigo,
       etiqueta: filtro.etiqueta,
       tipoControl: filtro.tipoControl,
@@ -290,8 +347,7 @@ export function moduloDesdeEntidades(
           activo: true,
         },
     pantalla: { ...pantalla },
-    /* Las acciones existentes se referencian por `accionId`; no se reenvían. */
-    acciones: [],
+    acciones: accionesBorrador,
     botones: botonesBorrador,
     cuerpos: cuerpoBorrador,
     filtros: filtrosBorrador,
@@ -350,12 +406,17 @@ export function moduloAPayload(borrador: ModuloBorrador): Record<string, unknown
     manejadorCodigo: vacioANull(accion.manejadorCodigo),
     endpoint: vacioANull(accion.endpoint),
     metodoHttp: accion.metodoHttp || null,
+    parametrosJson: vacioANull(accion.parametrosJson),
+    requiereConfirmacion: accion.requiereConfirmacion,
+    confirmacionTitulo: vacioANull(accion.confirmacionTitulo),
+    confirmacionTexto: vacioANull(accion.confirmacionTexto),
     activo: accion.activo,
   }));
 
   payload['botones'] = borrador.botones.map((boton) => ({
     clave: boton.clave,
     ...(boton.id ? { id: boton.id } : {}),
+    cuerpoId: boton.cuerpoId ?? null,
     codigo: boton.codigo.trim().toUpperCase(),
     etiqueta: boton.etiqueta.trim(),
     icono: vacioANull(boton.icono),
@@ -369,6 +430,9 @@ export function moduloAPayload(borrador: ModuloBorrador): Record<string, unknown
         : {}),
     permisoId: boton.permisoId,
     tooltip: vacioANull(boton.tooltip),
+    visibleSiCampo: vacioANull(boton.visibleSiCampo),
+    visibleSiOperador: boton.visibleSiOperador || null,
+    visibleSiValor: vacioANull(boton.visibleSiValor),
     soloEscritorio: boton.soloEscritorio,
     visible: boton.visible,
     activo: boton.activo,
@@ -388,6 +452,7 @@ export function moduloAPayload(borrador: ModuloBorrador): Record<string, unknown
     campoIdFila: vacioANull(cuerpo.campoIdFila),
     campoTotal: vacioANull(cuerpo.campoTotal),
     ordenPorDefecto: vacioANull(cuerpo.ordenPorDefecto),
+    paramsFijosJson: vacioANull(cuerpo.paramsFijosJson),
     permisoId: cuerpo.permisoId,
     orden: cuerpo.orden,
     esPredeterminado: cuerpo.esPredeterminado,
@@ -415,6 +480,7 @@ export function moduloAPayload(borrador: ModuloBorrador): Record<string, unknown
   payload['filtros'] = borrador.filtros.map((filtro) => ({
     clave: filtro.clave,
     ...(filtro.id ? { id: filtro.id } : {}),
+    cuerpoId: filtro.cuerpoId ?? null,
     codigo: filtro.codigo.trim().toUpperCase(),
     etiqueta: filtro.etiqueta.trim(),
     tipoControl: filtro.tipoControl,

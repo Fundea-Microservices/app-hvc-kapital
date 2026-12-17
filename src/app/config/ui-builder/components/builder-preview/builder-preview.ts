@@ -59,6 +59,8 @@ export class BuilderPreviewComponent {
   modo = signal<'desktop' | 'movil'>('desktop');
   estados = signal<Record<string, UiEstadoCuerpo>>({});
   valoresFiltros = signal<Record<string, unknown>>({});
+  /** Pestaña activa cuando el layout del borrador es `PESTANAS`. */
+  pestanaActiva = signal<string | null>(null);
 
   /** Timer de debounce para no golpear el endpoint en cada tecla. */
   private temporizador: ReturnType<typeof setTimeout> | null = null;
@@ -68,17 +70,45 @@ export class BuilderPreviewComponent {
   readonly filtros = computed(() => this.config()?.filtros ?? []);
   readonly cuerpos = computed(() => this.config()?.cuerpos ?? []);
 
-  readonly botonesCabecera = computed<UiBoton[]>(() =>
-    [...(this.config()?.botones ?? [])]
-      .filter((boton) => boton.ambito === 'CABECERA')
-      .sort((a, b) => a.orden - b.orden)
+  /** `true` si el layout del borrador muestra los cuerpos como pestañas. */
+  readonly usaPestanas = computed(() => this.pantalla()?.layout === 'PESTANAS');
+
+  /** Cuerpos ordenados por `orden`, usados como pestañas. */
+  readonly cuerposPestanas = computed(() =>
+    [...this.cuerpos()].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   );
+
+  readonly botonesCabecera = computed<UiBoton[]>(() => {
+    const enPestanas = this.pantalla()?.layout === 'PESTANAS';
+    const activo = this.pestanaActiva();
+    return [...(this.config()?.botones ?? [])]
+      .filter(
+        (boton) =>
+          boton.ambito === 'CABECERA' &&
+          (!enPestanas || !boton.cuerpoId || boton.cuerpoId === activo)
+      )
+      .sort((a, b) => a.orden - b.orden);
+  });
 
   readonly botonesFila = computed<UiBoton[]>(() =>
     [...(this.config()?.botones ?? [])]
       .filter((boton) => boton.ambito === 'FILA')
       .sort((a, b) => a.orden - b.orden)
   );
+
+  /** Filtros visibles según la pestaña activa (o globales sin pestañas). */
+  readonly filtrosVisibles = computed(() => {
+    const activo = this.usaPestanas() ? this.pestanaActiva() : null;
+    return this.filtros().filter(
+      (filtro) => !filtro.cuerpoId || filtro.cuerpoId === activo
+    );
+  });
+
+  botonesFilaDe(cuerpo: UiCuerpo): UiBoton[] {
+    return this.botonesFila().filter(
+      (boton) => !boton.cuerpoId || boton.cuerpoId === cuerpo.id
+    );
+  }
 
   constructor() {
     this.destroyRef.onDestroy(() => this.cancelar());
@@ -91,6 +121,15 @@ export class BuilderPreviewComponent {
       if (!activo || !config) return;
 
       untracked(() => this.programarCarga(config, filtros));
+    });
+
+    // Mantiene una pestaña válida cuando cambian los cuerpos del borrador.
+    effect(() => {
+      const pestanas = this.cuerposPestanas();
+      const actual = untracked(() => this.pestanaActiva());
+      if (!actual || !pestanas.some((cuerpo) => cuerpo.id === actual)) {
+        untracked(() => this.pestanaActiva.set(pestanas[0]?.id ?? null));
+      }
     });
   }
 
@@ -109,6 +148,27 @@ export class BuilderPreviewComponent {
 
   alFiltrar(valores: Record<string, unknown>): void {
     this.valoresFiltros.set(valores);
+  }
+
+  /** En vista previa los filtros de un cuerpo solo aplican a ese cuerpo. */
+  private filtrosParaCuerpo(
+    cuerpoId: string,
+    valores: Record<string, unknown>
+  ): Record<string, unknown> {
+    if (!this.usaPestanas()) return valores;
+    const filtros = this.filtrosVisibles();
+    const salida: Record<string, unknown> = {};
+    for (const [campo, valor] of Object.entries(valores)) {
+      const filtro = filtros.find((item) => item.campoQuery === campo);
+      if (!filtro?.cuerpoId || filtro.cuerpoId === cuerpoId) {
+        salida[campo] = valor;
+      }
+    }
+    return salida;
+  }
+
+  seleccionarPestana(cuerpo: UiCuerpo): void {
+    this.pestanaActiva.set(cuerpo.id);
   }
 
   alCambiarPagina(cuerpo: UiCuerpo, pagina: number): void {
@@ -171,9 +231,10 @@ export class BuilderPreviewComponent {
   ): Promise<void> {
     this.actualizar(cuerpo.id, { cargando: true, error: null, pagina });
 
+    const valores = this.filtrosParaCuerpo(cuerpo.id, filtros);
     const resultado = await this.uiService.consultarFilas(
       cuerpo,
-      filtros,
+      valores,
       pagina,
       LIMITE_PREVIEW
     );

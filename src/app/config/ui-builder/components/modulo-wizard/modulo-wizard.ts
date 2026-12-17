@@ -81,7 +81,7 @@ const CATALOGOS_POR_FK: Record<string, string> = {
   catalogo: 'CATALOGOS',
   catalogoPadre: 'CATALOGOS',
   empresa: 'EMPRESAS',
-  sucursal: 'SUCURSALES',
+  sede: 'SEDES',
   usuario: 'USUARIOS',
   rol: 'ROLES',
   permiso: 'PERMISOS',
@@ -504,6 +504,7 @@ export class ModuloWizardComponent {
       campoIdFila: '',
       campoTotal: '',
       ordenPorDefecto: '',
+      paramsFijosJson: '',
       permisoId: null,
       orden: this.draft.cuerpos.length + 1,
       esPredeterminado: this.draft.cuerpos.length === 0,
@@ -921,8 +922,27 @@ export class ModuloWizardComponent {
       { etiqueta: 'Manejador', valor: accion.manejadorCodigo || '—' },
       { etiqueta: 'Endpoint', valor: accion.endpoint || '—' },
       { etiqueta: 'Método', valor: accion.metodoHttp || '—' },
+      { etiqueta: 'Parámetros JSON', valor: accion.parametrosJson || '—' },
+      { etiqueta: 'Requiere confirmación', valor: accion.requiereConfirmacion ? 'Sí' : 'No' },
+      { etiqueta: 'Título confirmación', valor: accion.confirmacionTitulo || '—' },
+      { etiqueta: 'Texto confirmación', valor: accion.confirmacionTexto || '—' },
       { etiqueta: 'Activo', valor: accion.activo ? 'Sí' : 'No' },
     ];
+  }
+
+  esAccionExistente(accion: ModuloAccionBorrador): boolean {
+    return !!accion.id;
+  }
+
+  jsonAccionInvalido(accion: ModuloAccionBorrador): boolean {
+    const texto = accion.parametrosJson.trim();
+    if (!texto) return false;
+    try {
+      JSON.parse(texto);
+      return false;
+    } catch {
+      return true;
+    }
   }
 
   resumenBoton(boton: ModuloBotonBorrador): Array<{ etiqueta: string; valor: string }> {
@@ -933,6 +953,7 @@ export class ModuloWizardComponent {
     return [
       { etiqueta: 'Código', valor: boton.codigo || '—' },
       { etiqueta: 'Etiqueta', valor: boton.etiqueta || '—' },
+      { etiqueta: 'Cuerpo / pestaña', valor: this.nombreCuerpo(boton.cuerpoId) },
       { etiqueta: 'Acción', valor: accion?.etiqueta ?? 'Sin acción' },
       { etiqueta: 'Ícono', valor: boton.icono || 'Sin ícono' },
       { etiqueta: 'Variante', valor: boton.variante },
@@ -954,10 +975,12 @@ export class ModuloWizardComponent {
       etiqueta: `${accion.codigo} (existente)`,
     }));
 
-    const nuevas = this.draft.acciones.map((accion) => ({
-      valor: `clave:${accion.clave}`,
-      etiqueta: `${accion.codigo || '(sin código)'} (nueva)`,
-    }));
+    const nuevas = this.draft.acciones
+      .filter((accion) => !accion.id)
+      .map((accion) => ({
+        valor: `clave:${accion.clave}`,
+        etiqueta: `${accion.codigo || '(sin código)'} (nueva)`,
+      }));
 
     return [...existentes, ...nuevas];
   }
@@ -988,6 +1011,10 @@ export class ModuloWizardComponent {
       manejadorCodigo: '',
       endpoint: '',
       metodoHttp: '',
+      parametrosJson: '',
+      requiereConfirmacion: false,
+      confirmacionTitulo: '',
+      confirmacionTexto: '',
       activo: true,
     };
 
@@ -997,7 +1024,7 @@ export class ModuloWizardComponent {
 
   quitarAccion(indice: number): void {
     const accion = this.draft.acciones[indice];
-    if (!accion) return;
+    if (!accion || accion.id) return;
 
     for (const boton of this.draft.botones) {
       if (boton.accionClave === accion.clave) boton.accionClave = null;
@@ -1008,9 +1035,21 @@ export class ModuloWizardComponent {
     this.tocar();
   }
 
+  /** Cuerpos activos y visibles ya persistidos a los que se puede asignar el botón. */
+  cuerposConId(): ModuloCuerpoBorrador[] {
+    return this.draft.cuerpos.filter((cuerpo) => !!cuerpo.id && cuerpo.visible && cuerpo.activo);
+  }
+
+  nombreCuerpo(cuerpoId: string | null): string {
+    if (!cuerpoId) return 'Global (todos)';
+    const cuerpo = this.draft.cuerpos.find((item) => item.id === cuerpoId);
+    return cuerpo ? (cuerpo.titulo || cuerpo.codigo) : cuerpoId;
+  }
+
   agregarBoton(): void {
     const boton: ModuloBotonBorrador = {
       clave: nuevaClave('boton'),
+      cuerpoId: null,
       codigo: '',
       etiqueta: '',
       icono: '',
@@ -1018,9 +1057,12 @@ export class ModuloWizardComponent {
       ambito: 'CABECERA',
       orden: this.draft.botones.length + 1,
       accionId: null,
-      accionClave: this.draft.acciones[0]?.clave ?? null,
+      accionClave: this.draft.acciones.find((accion) => !accion.id)?.clave ?? null,
       permisoId: null,
       tooltip: '',
+      visibleSiCampo: '',
+      visibleSiOperador: '',
+      visibleSiValor: '',
       soloEscritorio: false,
       visible: true,
       activo: true,
@@ -1155,6 +1197,18 @@ export class ModuloWizardComponent {
         errores.push(`${prefijo}: un cuerpo COMPONENTE requiere el código del componente.`);
       }
 
+      const params = cuerpo.paramsFijosJson.trim();
+      if (params) {
+        try {
+          const parsed = JSON.parse(params);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            errores.push(`${prefijo}: los parámetros fijos deben ser un objeto JSON.`);
+          }
+        } catch {
+          errores.push(`${prefijo}: los parámetros fijos no son un JSON válido.`);
+        }
+      }
+
       if (cuerpo.esPredeterminado) predeterminados += 1;
 
       const codigosColumnas = new Set<string>();
@@ -1224,6 +1278,10 @@ export class ModuloWizardComponent {
         if (!accion.metodoHttp) {
           errores.push(`Acción ${indice + 1}: una acción de servidor requiere método HTTP.`);
         }
+      }
+
+      if (this.jsonAccionInvalido(accion)) {
+        errores.push(`Acción ${indice + 1}: los parámetros JSON no son válidos.`);
       }
     });
 

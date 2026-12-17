@@ -83,6 +83,13 @@
                     @case ('CODIGO') {
                       <span class="font-mono text-xs">{{ textoCelda(fila, columna) }}</span>
                     }
+                    @case ('ICONO') {
+                      @if (iconoDe(fila, columna); as icono) {
+                        <app-custom-icon [name]="icono" [size]="18" color="var(--hvc-primary-dark)"></app-custom-icon>
+                      } @else {
+                        <span>—</span>
+                      }
+                    }
                     @default {
                       <span [class.font-medium]="columna.orden <= 2">{{ textoCelda(fila, columna) }}</span>
                     }

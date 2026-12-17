@@ -13,7 +13,7 @@ import {
   IPermiso,
   IPuesto,
   IRol,
-  ISucursal,
+  ISede,
   IUsuario,
   MetodoAutenticacionEnum,
   ROL_DEFAULT_CONFIG_KEY,
@@ -21,7 +21,7 @@ import {
   TipoConfiguracion,
 } from '../../../../interfaces/auth';
 import { IConfigFuncionalidad, IConfigModulo } from '../../../../interfaces/config';
-import { UpsertSucursalComponent } from '../../../auth/components/upsert-sucursal/upsert-sucursal';
+import { UpsertSedeComponent } from '../../../auth/components/upsert-sede/upsert-sede';
 import { UpsertRolComponent } from '../../../auth/components/upsert-rol/upsert-rol';
 import { UpsertPermisoComponent } from '../../../auth/components/upsert-permiso/upsert-permiso';
 import { UpsertConfigComponent } from '../../../auth/components/upsert-config/upsert-config';
@@ -30,7 +30,7 @@ import { ConfigModuloService } from '../../../../services/auth/config-modulo.ser
 import { ConfigFuncionalidadService } from '../../../../services/auth/config-funcionalidad.service';
 import { RolService } from '../../../../services/auth/rol.service';
 import { EstructuraOrganizacionalService } from '../../../../services/config/estructura-organizacional.service';
-import { SucursalService } from '../../../../services/auth/sucursal.service';
+import { SedeService } from '../../../../services/auth/sede.service';
 import { ConfigService } from '../../../../services/auth/config.service';
 
 const limpiarTexto = (valor: unknown): string =>
@@ -50,15 +50,15 @@ const limpiarId = (valor: unknown): string | undefined => {
   return texto;
 };
 
-// ── Sucursales ───────────────────────────────────────────────────────────────
+// ── Sedes ───────────────────────────────────────────────────────────────────
 
 @Component({
-  selector: 'app-dynamic-ui-sucursal-form-modal',
+  selector: 'app-dynamic-ui-sede-form-modal',
   standalone: true,
-  imports: [UpsertSucursalComponent],
+  imports: [UpsertSedeComponent],
   template: `
-    <app-upsert-sucursal
-      [sucursal]="sucursalActual()"
+    <app-upsert-sede
+      [sede]="sedeActual()"
       [nuevo]="nuevo()"
       [isLoading]="isLoading()"
       (save)="alGuardar($event)"
@@ -67,31 +67,46 @@ const limpiarId = (valor: unknown): string | undefined => {
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SucursalFormModalComponent {
-  sucursal = input<ISucursal | null>(null);
+export class SedeFormModalComponent {
+  sede = input<ISede | null>(null);
   nuevo = input<boolean>(true);
   isLoading = input<boolean>(false);
 
   save = output<Record<string, unknown>>();
   cancel = output<void>();
 
-  readonly sucursalActual = computed<ISucursal>(
+  readonly sedeActual = computed<ISede>(
     () =>
-      this.sucursal() ?? {
+      this.sede() ?? {
         nombre: '',
-        municipio: '',
-        departamento: '',
       }
   );
 
-  alGuardar(sucursal: ISucursal): void {
-    this.save.emit({
-      nombre: limpiarTexto(sucursal.nombre),
-      municipio: limpiarTexto(sucursal.municipio),
-      departamento: limpiarTexto(sucursal.departamento),
-      telefono: limpiarTexto(sucursal.telefono) || undefined,
-      direccion: limpiarTexto(sucursal.direccion) || undefined,
-    });
+  alGuardar(sede: ISede): void {
+    const payload: Record<string, unknown> = {
+      nombre: limpiarTexto(sede.nombre),
+      telefono: limpiarTexto(sede.telefono) || undefined,
+      direccion: limpiarTexto(sede.direccion) || undefined,
+      correoElectronico: limpiarTexto(sede.correoElectronico) || null,
+      operadorAutorizado: limpiarTexto(sede.operadorAutorizado) || null,
+    };
+
+    const paisId = limpiarId(sede.paisId);
+    const departamentoId = limpiarId(sede.departamentoId);
+    const municipioId = limpiarId(sede.municipioId);
+    if (paisId) payload['paisId'] = paisId;
+    if (departamentoId) payload['departamentoId'] = departamentoId;
+    if (municipioId) payload['municipioId'] = municipioId;
+
+    // Compatibilidad temporal con el texto legado si no hay IDs.
+    if (!paisId) {
+      const departamento = limpiarTexto(sede.departamentoLegado);
+      const municipio = limpiarTexto(sede.municipioLegado);
+      if (departamento) payload['departamento'] = departamento;
+      if (municipio) payload['municipio'] = municipio;
+    }
+
+    this.save.emit(payload);
   }
 }
 
@@ -291,7 +306,7 @@ export class ConfigFormModalComponent implements OnInit {
       [usuario]="usuarioActual()"
       [roles]="roles()"
       [puestos]="puestos()"
-      [sucursales]="sucursales()"
+      [sedes]="sedes()"
       [nuevo]="nuevo()"
       [isLoading]="isLoading()"
       (save)="alGuardar($event)"
@@ -303,7 +318,7 @@ export class ConfigFormModalComponent implements OnInit {
 export class UsuarioFormModalComponent implements OnInit {
   private readonly rolService = inject(RolService);
   private readonly estructuraService = inject(EstructuraOrganizacionalService);
-  private readonly sucursalService = inject(SucursalService);
+  private readonly sedeService = inject(SedeService);
   private readonly configService = inject(ConfigService);
 
   usuario = input<IUsuario | null>(null);
@@ -315,7 +330,7 @@ export class UsuarioFormModalComponent implements OnInit {
 
   readonly roles = signal<IRol[]>([]);
   readonly puestos = signal<IPuesto[]>([]);
-  readonly sucursales = signal<ISucursal[]>([]);
+  readonly sedes = signal<ISede[]>([]);
 
   readonly usuarioActual = computed<IUsuario>(
     () =>
@@ -331,17 +346,17 @@ export class UsuarioFormModalComponent implements OnInit {
         activo: true,
         rolId: '',
         puestoId: '',
-        sucursalId: '',
+        sedeId: '',
         created_at: new Date(),
         metodoAutenticacion: MetodoAutenticacionEnum.POR_DEFECTO,
       }
   );
 
   async ngOnInit(): Promise<void> {
-    const [rolesResp, puestosResp, sucursalesResp] = await Promise.all([
+    const [rolesResp, puestosResp, sedesResp] = await Promise.all([
       this.rolService.getRoles({ all: true }),
       this.estructuraService.listar({ todos: true, activo: true }),
-      this.sucursalService.getSucursales({ limit: 200 }),
+      this.sedeService.getSedes({ limit: 200 }),
     ]);
     if (rolesResp?.success) this.roles.set(rolesResp.data ?? []);
     if (puestosResp?.success) {
@@ -352,7 +367,7 @@ export class UsuarioFormModalComponent implements OnInit {
         }))
       );
     }
-    if (sucursalesResp?.success) this.sucursales.set(sucursalesResp.data ?? []);
+    if (sedesResp?.success) this.sedes.set(sedesResp.data ?? []);
   }
 
   async alGuardar(usuario: IUsuario): Promise<void> {
@@ -412,9 +427,9 @@ export class UsuarioFormModalComponent implements OnInit {
     }
 
     const puestoId = limpiarId(u['puestoId']);
-    const sucursalId = limpiarId(u['sucursalId']);
+    const sedeId = limpiarId(u['sedeId']);
     if (puestoId) payload['puestoId'] = puestoId;
-    if (sucursalId) payload['sucursalId'] = sucursalId;
+    if (sedeId) payload['sedeId'] = sedeId;
     for (const campo of ['sexoId', 'areaId', 'paisId', 'departamentoId', 'municipioId']) {
       const id = limpiarId(u[campo]);
       if (id) payload[campo] = id;
@@ -443,7 +458,7 @@ export class UsuarioFormModalComponent implements OnInit {
       correo: limpiarTexto(u['correo']),
       rolId,
       puestoId: limpiarId(u['puestoId']) ?? null,
-      sucursalId: limpiarId(u['sucursalId']) ?? null,
+      sedeId: limpiarId(u['sedeId']) ?? null,
       activo: !!u['activo'],
       sexoId: limpiarId(u['sexoId']) ?? null,
       areaId: limpiarId(u['areaId']) ?? null,

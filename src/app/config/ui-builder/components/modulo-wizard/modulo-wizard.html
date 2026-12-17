@@ -261,6 +261,11 @@
               <option [ngValue]="layout">{{ layout }}</option>
             }
           </select>
+          @if (draft.pantalla.layout === 'PESTANAS') {
+            <p class="mt-1 text-[11px] text-primary-light">
+              PESTANAS muestra cada cuerpo como una pestaña (útil para vistas con varias tablas).
+            </p>
+          }
         </div>
 
         <!-- Ícono: escribir o elegir uno registrado en UI-Iconos -->
@@ -773,6 +778,7 @@
     <section class="space-y-4">
       <app-filtros-editor
         [filtros]="draft.filtros"
+        [cuerpos]="draft.cuerpos"
         [ocupado]="ocupado()"
         (cambio)="alCambiarFiltros($event)" />
     </section>
@@ -1113,6 +1119,17 @@
               class="w-full rounded border border-primary-light px-3 py-2 text-sm">
               @for (ambito of ambitos; track ambito) {
                 <option [ngValue]="ambito">{{ ambito }}</option>
+              }
+            </select>
+          </div>
+
+          <div>
+            <label class="mb-1 block text-xs font-semibold text-primary-dark">Cuerpo / pestaña</label>
+            <select [(ngModel)]="estado.boton.cuerpoId" (ngModelChange)="tocar()"
+              class="w-full rounded border border-primary-light px-3 py-2 text-sm">
+              <option [ngValue]="null">Global (todos)</option>
+              @for (cuerpo of cuerposConId(); track cuerpo.id) {
+                <option [ngValue]="cuerpo.id">{{ cuerpo.titulo || cuerpo.codigo }}</option>
               }
             </select>
           </div>

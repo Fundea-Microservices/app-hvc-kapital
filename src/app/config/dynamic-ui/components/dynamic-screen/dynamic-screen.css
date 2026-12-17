@@ -5,3 +5,17 @@
 :host ::ng-deep .ding-body-host {
   min-height: 4rem;
 }
+
+.dyn-tab {
+  color: var(--hvc-primary-light);
+  border-bottom: 2px solid transparent;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.dyn-tab:hover {
+  color: var(--hvc-primary-dark);
+}
+.dyn-tab.active {
+  color: var(--hvc-primary-dark);
+  border-bottom-color: var(--hvc-accent-orange);
+  font-weight: 600;
+}

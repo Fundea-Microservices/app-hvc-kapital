@@ -76,24 +76,64 @@ export class DynamicScreenComponent {
   error = signal<string | null>(null);
 
   valoresFiltros = signal<Record<string, unknown>>({});
+  /** Valores de filtros globales (sin `cuerpoId`), indexados por `campoQuery`. */
+  private readonly valoresGlobales = signal<Record<string, unknown>>({});
+  /** Valores de filtros propios por cuerpo/pestaña. */
+  private readonly valoresPorCuerpo = signal<Record<string, Record<string, unknown>>>({});
   estados = signal<Record<string, UiEstadoCuerpo>>({});
+  /** Pestaña activa cuando el layout es `PESTANAS`. */
+  pestanaActiva = signal<string | null>(null);
 
   readonly pantalla = computed(() => this.config()?.pantalla ?? null);
   readonly breadcrumb = computed(() => this.config()?.breadcrumb ?? []);
   readonly filtros = computed(() => this.config()?.filtros ?? []);
   readonly cuerpos = computed(() => this.config()?.cuerpos ?? []);
 
-  readonly botonesCabecera = computed(() =>
-    this.ordenarBotones(
-      (this.config()?.botones ?? []).filter((b) => b.ambito === 'CABECERA')
-    )
+  /** Filtros visibles según la pestaña activa (o globales si no hay pestañas). */
+  readonly filtrosVisibles = computed(() => {
+    const activo = this.usaPestanasSeleccion() ? this.pestanaActiva() : null;
+    return this.filtros().filter(
+      (filtro) => !filtro.cuerpoId || filtro.cuerpoId === activo
+    );
+  });
+
+  /** `true` si el layout muestra los cuerpos como pestañas. */
+  readonly usaPestanas = computed(() => this.pantalla()?.layout === 'PESTANAS');
+
+  /** Igual que `usaPestanas`, como método estable para los `computed`. */
+  private usaPestanasSeleccion(): boolean {
+    return this.pantalla()?.layout === 'PESTANAS';
+  }
+
+  /** Cuerpos ordenados por `orden`, usados como pestañas. */
+  readonly cuerposPestanas = computed(() =>
+    [...this.cuerpos()].sort((a, b) => (a.orden ?? 0) - (b.orden ?? 0))
   );
+
+  readonly botonesCabecera = computed(() => {
+    const enPestanas = this.usaPestanasSeleccion();
+    const activo = this.pestanaActiva();
+    return this.ordenarBotones(
+      (this.config()?.botones ?? []).filter(
+        (b) =>
+          b.ambito === 'CABECERA' &&
+          (!enPestanas || !b.cuerpoId || b.cuerpoId === activo)
+      )
+    );
+  });
 
   readonly botonesFila = computed(() =>
     this.ordenarBotones(
       (this.config()?.botones ?? []).filter((b) => b.ambito === 'FILA')
     )
   );
+
+  /** Botones de fila aplicables a un cuerpo: sin `cuerpoId` o de ese cuerpo. */
+  botonesFilaDe(cuerpo: UiCuerpo): UiBoton[] {
+    return this.botonesFila().filter(
+      (boton) => !boton.cuerpoId || boton.cuerpoId === cuerpo.id
+    );
+  }
 
   private readonly accionesPorId = computed(
     () => new Map((this.config()?.acciones ?? []).map((a) => [a.id, a]))
@@ -155,6 +195,11 @@ export class DynamicScreenComponent {
 
       this.config.set(config);
       this.inicializarEstados(config);
+      const pestanas = this.cuerposPestanas();
+      const actual = this.pestanaActiva();
+      if (!actual || !pestanas.some((cuerpo) => cuerpo.id === actual)) {
+        this.pestanaActiva.set(pestanas[0]?.id ?? null);
+      }
       await this.recargarCuerpos();
     } finally {
       this.cargando.set(false);
@@ -221,7 +266,7 @@ export class DynamicScreenComponent {
 
     const resultado = await this.uiService.consultarFilas(
       cuerpo,
-      this.valoresFiltros(),
+      this.valoresParaCuerpo(cuerpo.id),
       pagina,
       estado.limite
     );
@@ -255,15 +300,53 @@ export class DynamicScreenComponent {
 
   // ── Filtros y paginación ──────────────────────────────────────────────────
 
+  /** Valores de filtros que aplican a un cuerpo: globales + los del cuerpo. */
+  private valoresParaCuerpo(cuerpoId: string): Record<string, unknown> {
+    const propios = this.usaPestanasSeleccion()
+      ? (this.valoresPorCuerpo()[cuerpoId] ?? {})
+      : (this.valoresPorCuerpo()[''] ?? {});
+    return { ...this.valoresGlobales(), ...propios };
+  }
+
   alCambiarFiltros(valores: Record<string, unknown>): void {
     this.valoresFiltros.set(valores);
+
+    const scopeId = this.usaPestanasSeleccion() ? (this.pestanaActiva() ?? '') : '';
+    // Solo los filtros visibles en el contexto actual: dos pestañas pueden
+    // compartir `campoQuery` (p. ej. BUSCAR_MENUS y BUSCAR_SUBMENUS).
+    const filtrosVisibles = this.filtrosVisibles();
+    const globales: Record<string, unknown> = {};
+    const propios: Record<string, unknown> = {};
+    for (const [campo, valor] of Object.entries(valores)) {
+      const filtro = filtrosVisibles.find((item) => item.campoQuery === campo);
+      if (filtro?.cuerpoId) propios[campo] = valor;
+      else globales[campo] = valor;
+    }
+
+    this.valoresGlobales.set(globales);
+    this.valoresPorCuerpo.update((mapa) => ({ ...mapa, [scopeId]: propios }));
+
+    const hayGlobales = this.filtros().some((filtro) => !filtro.cuerpoId);
     for (const cuerpo of this.cuerpos()) {
-      if (cuerpo.tipo === 'TABLA') void this.cargarCuerpo(cuerpo, 1);
+      if (cuerpo.tipo !== 'TABLA') continue;
+      // Un filtro propio de un cuerpo recarga solo ese cuerpo (si no hay globales).
+      if (
+        !hayGlobales &&
+        this.usaPestanasSeleccion() &&
+        cuerpo.id !== this.pestanaActiva()
+      ) {
+        continue;
+      }
+      void this.cargarCuerpo(cuerpo, 1);
     }
   }
 
   alCambiarPagina(cuerpo: UiCuerpo, pagina: number): void {
     void this.cargarCuerpo(cuerpo, pagina);
+  }
+
+  seleccionarPestana(cuerpo: UiCuerpo): void {
+    this.pestanaActiva.set(cuerpo.id);
   }
 
   // ── Acciones ──────────────────────────────────────────────────────────────
@@ -443,6 +526,7 @@ export class DynamicScreenComponent {
         accion.descripcion || 'Acción ejecutada correctamente',
         'Éxito'
       );
+      this.refrescarTrasMenu(accion);
       await this.recargarCuerpos();
     } catch (error: any) {
       const manejado = this.autorizacionService.handleError428(error, {
@@ -450,7 +534,10 @@ export class DynamicScreenComponent {
         metodoHttp: accion.metodoHttp || 'POST',
         body,
         params: this.paramsAccion(accion, fila, cuerpo),
-        onSuccess: () => void this.recargarCuerpos(),
+        onSuccess: () => {
+          this.refrescarTrasMenu(accion);
+          void this.recargarCuerpos();
+        },
       });
 
       if (manejado) return;
@@ -490,6 +577,13 @@ export class DynamicScreenComponent {
     const campo = (cuerpo?.campoIdFila || '').trim() || 'id';
     const id = fila[campo];
     return id ? { id: String(id) } : undefined;
+  }
+
+  /** Tras mutar menús, renueva el sidebar y la caché de configuración UI. */
+  private refrescarTrasMenu(accion: UiAccion): void {
+    if (!accion.endpoint?.includes('/auth/menus')) return;
+    this.uiService.invalidarCache();
+    void this.authService.refrescarAccesosActuales();
   }
 
   private ordenarBotones(botones: UiBoton[]): UiBoton[] {
