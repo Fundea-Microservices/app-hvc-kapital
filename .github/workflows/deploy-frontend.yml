@@ -72,6 +72,9 @@ jobs:
               apiPath: '${API_URL}${API_PREFIX}',
               tokenCheckInterval: 5, // minutos
               diasAtrasMovimientos: 1,
+              uiDinamica: {
+                  modo: 'dinamico',
+              },
           };
           EOF
 
