@@ -128,7 +128,7 @@
                 </button>
             </div>
             <div class="p-4 overflow-y-auto">
-                <app-upsert-usuario [usuario]="usuarioEdit()" [roles]="rolesList()" [puestos]="puestosList()" [sucursales]="sucursalesList()"
+                <app-upsert-usuario [usuario]="usuarioEdit()" [roles]="rolesList()" [puestos]="puestosList()" [sedes]="sedesList()"
                     [nuevo]="nuevoUsuario()" [isLoading]="guardando()" (save)="upsertUsuario($event)" (cancel)="closeModal()" />
             </div>
         </div>

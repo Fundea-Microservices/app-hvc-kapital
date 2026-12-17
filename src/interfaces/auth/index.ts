@@ -6,11 +6,25 @@ export interface IPuesto {
     codigo?: string;    // Código del puesto organizacional
 }
 
-export interface ISucursal {
+export interface IUbicacionOpcion {
+  id: string;
+  codigo?: string;
+  nombre: string;
+}
+
+export interface ISede {
   id?: string;
   nombre: string;
-  municipio: string;
-  departamento: string;
+  paisId?: string | null;
+  departamentoId?: string | null;
+  municipioId?: string | null;
+  pais?: IUbicacionOpcion | null;
+  departamento?: IUbicacionOpcion | null;
+  municipio?: IUbicacionOpcion | null;
+  departamentoLegado?: string | null;
+  municipioLegado?: string | null;
+  correoElectronico?: string | null;
+  operadorAutorizado?: string | null;
   telefono?: string;
   direccion?: string;
   central?: boolean;
@@ -55,7 +69,7 @@ export interface IUsuario {
   activo: boolean;               // Estado del usuario (activo/inactivo)
   rolId: string;                 // UUID del rol asignado (nunca el literal "Por Defecto")
   puestoId?: string | null;      // ID del puesto (si aplica)
-  sucursalId?: string | null;    // ID de la sucursal (si aplica)
+  sedeId?: string | null;        // ID de la sede (si aplica)
 
   // Autorización
   auth_code?: string | null;     // Código de autorización único del usuario
@@ -64,7 +78,7 @@ export interface IUsuario {
   // Relaciones
   rol?: IRol;                    // Objeto del rol relacionado
   puesto?: IPuesto;              // Objeto del puesto relacionado
-  sucursal?: ISucursal;          // Objeto de la sucursal relacionada
+  sede?: ISede;                  // Objeto de la sede relacionada
 
   // Auditoría
   created_at: Date;
