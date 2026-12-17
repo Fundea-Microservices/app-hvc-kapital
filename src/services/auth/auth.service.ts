@@ -133,21 +133,18 @@ export class AuthService extends HttpService {
   }
 
   /**
-   * Recarga desde el backend los accesos del rol del usuario actual y notifica
-   * a las vistas dinámicas que los menús cambiaron (sidebar y breadcrumb).
+   * Recarga desde el backend el menú web vigente del usuario del token y
+   * notifica a las vistas dinámicas que los menús cambiaron (sidebar y
+   * breadcrumb). Es la fuente de la sesión: se aplica al iniciar sesión.
    */
   async refrescarAccesosActuales(): Promise<void> {
-    const user = this.getUserStorage();
-    const rolId = user?.rolId || user?.rol?.id || '';
-    if (rolId) {
-      try {
-        const resp = await this.accesoService.getAccesosByRol(rolId);
-        if (resp?.success && resp.data) {
-          this.updateAccesos(resp.data);
-        }
-      } catch {
-        // El servicio ya notifica el error; se mantienen los accesos actuales.
+    try {
+      const resp = await this.accesoService.getMiMenuWeb();
+      if (resp?.success && resp.data) {
+        this.updateAccesos(resp.data);
       }
+    } catch {
+      // Se mantienen los accesos actuales.
     }
     this._menuVersion.update((v) => v + 1);
   }
@@ -175,9 +172,11 @@ export class AuthService extends HttpService {
           const user = resp.body.data.user;
           await this.fetchAndApplyUserPhoto(user);
         }
-        // Cada sesión debe resolver la configuración UI desde el backend,
-        // sin reutilizar la caché de un usuario anterior.
+        // Cada sesión debe resolver la configuración UI y el menú web desde el
+        // backend, sin reutilizar la caché ni los accesos de una sesión anterior.
         this.dynamicUiService.invalidarCache();
+        this.updateAccesos([]);
+        await this.refrescarAccesosActuales();
         return resp.body;
       }
       return null;
