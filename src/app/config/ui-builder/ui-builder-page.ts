@@ -160,6 +160,7 @@ export default class UiBuilderPageComponent implements OnInit {
       .map((boton) => ({
         id: boton.id ?? `borrador:${boton.clave}`,
         pantallaId: this.pantallaId() ?? 'borrador',
+        cuerpoId: boton.cuerpoId ?? null,
         codigo: boton.codigo,
         etiqueta: boton.etiqueta,
         icono: boton.icono || null,
@@ -170,9 +171,9 @@ export default class UiBuilderPageComponent implements OnInit {
           boton.accionId ?? (boton.accionClave ? `borrador:${boton.accionClave}` : ''),
         permisoId: boton.permisoId,
         tooltip: boton.tooltip || null,
-        visibleSiCampo: null,
-        visibleSiOperador: null,
-        visibleSiValor: null,
+        visibleSiCampo: boton.visibleSiCampo.trim() || null,
+        visibleSiOperador: (boton.visibleSiOperador || null) as UiBoton['visibleSiOperador'],
+        visibleSiValor: boton.visibleSiValor.trim() || null,
         soloEscritorio: boton.soloEscritorio,
         visible: boton.visible,
         activo: boton.activo,
@@ -184,6 +185,7 @@ export default class UiBuilderPageComponent implements OnInit {
       .map((filtro) => ({
         id: filtro.id ?? `borrador:${filtro.clave}`,
         pantallaId: this.pantallaId() ?? 'borrador',
+        cuerpoId: filtro.cuerpoId ?? null,
         codigo: filtro.codigo,
         etiqueta: filtro.etiqueta,
         tipoControl: filtro.tipoControl,
@@ -219,7 +221,7 @@ export default class UiBuilderPageComponent implements OnInit {
         campoIdFila: cuerpo.campoIdFila || null,
         campoTotal: cuerpo.campoTotal || null,
         ordenPorDefecto: cuerpo.ordenPorDefecto || null,
-        paramsFijosJson: null,
+        paramsFijosJson: cuerpo.paramsFijosJson.trim() || null,
         permisoId: cuerpo.permisoId,
         orden: cuerpo.orden,
         esPredeterminado: cuerpo.esPredeterminado,
@@ -438,7 +440,8 @@ export default class UiBuilderPageComponent implements OnInit {
         menu,
         this.botones(),
         this.filtros(),
-        this.cuerpos()
+        this.cuerpos(),
+        this.acciones()
       )
     );
   }
@@ -752,20 +755,27 @@ export default class UiBuilderPageComponent implements OnInit {
   }
 
   private accionesDeBorrador(draft: ModuloBorrador): UiAccion[] {
-    const usadas = new Set(
+    const usadasId = new Set(
       draft.botones
         .map((boton) => boton.accionId)
         .filter((id): id is string => typeof id === 'string' && !!id)
     );
+    const usadasClave = new Set(
+      draft.botones
+        .map((boton) => boton.accionClave)
+        .filter((clave): clave is string => typeof clave === 'string' && !!clave)
+    );
 
-    const existentes = this.acciones().filter((accion) => usadas.has(accion.id));
+    const resultado: UiAccion[] = [];
 
-    const nuevas: UiAccion[] = draft.acciones
-      .filter((accion) =>
-        draft.botones.some((boton) => boton.accionClave === accion.clave)
-      )
-      .map((accion) => ({
-        id: `borrador:${accion.clave}`,
+    for (const accion of draft.acciones) {
+      const usada = accion.id
+        ? usadasId.has(accion.id)
+        : usadasClave.has(accion.clave);
+      if (!usada) continue;
+
+      resultado.push({
+        id: accion.id ?? `borrador:${accion.clave}`,
         codigo: accion.codigo || accion.clave,
         descripcion: accion.descripcion || null,
         tipo: accion.tipo,
@@ -773,14 +783,27 @@ export default class UiBuilderPageComponent implements OnInit {
         manejadorCodigo: accion.manejadorCodigo || null,
         endpoint: accion.endpoint || null,
         metodoHttp: (accion.metodoHttp || null) as UiAccion['metodoHttp'],
-        parametrosJson: null,
-        requiereConfirmacion: false,
-        confirmacionTitulo: null,
-        confirmacionTexto: null,
+        parametrosJson: accion.parametrosJson.trim() || null,
+        requiereConfirmacion: accion.requiereConfirmacion,
+        confirmacionTitulo: accion.confirmacionTitulo.trim() || null,
+        confirmacionTexto: accion.confirmacionTexto.trim() || null,
         activo: accion.activo,
-      }));
+      });
+    }
 
-    return [...existentes, ...nuevas];
+    // Acciones existentes referenciadas por id que no están en el borrador.
+    const yaIncluidas = new Set(
+      draft.acciones
+        .map((accion) => accion.id)
+        .filter((id): id is string => !!id)
+    );
+    for (const accion of this.acciones()) {
+      if (usadasId.has(accion.id) && !yaIncluidas.has(accion.id)) {
+        resultado.push(accion);
+      }
+    }
+
+    return resultado;
   }
 
   private filtroIdDeClave(draft: ModuloBorrador, clave: string): string | null {

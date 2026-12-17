@@ -18,10 +18,18 @@ jobs:
     name: "Validaciones de Seguridad"
     uses: ./.github/workflows/security-scan.yml
 
-  # 2. Si el escaneo es exitoso, proceder con el despliegue del Frontend
+  # 2. Compilar Angular para validar que no hay errores antes de desplegar
+  compilar-frontend:
+    name: "Compilar Frontend"
+    uses: ./.github/workflows/build-frontend.yml
+    with:
+      runner-tag: "hvc"
+      environment-name: "testing"
+
+  # 3. Si el escaneo y la compilación son exitosos, proceder con el despliegue del Frontend
   desplegar-frontend:
     name: "Despliegue del Frontend"
-    needs: ejecutar-seguridad
+    needs: [ejecutar-seguridad, compilar-frontend]
     uses: ./.github/workflows/deploy-frontend.yml
     secrets: inherit
     with:
