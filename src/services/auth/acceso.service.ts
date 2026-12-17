@@ -17,6 +17,22 @@ export class AccesoService extends HttpService {
     super(http);
   }
 
+  /**
+   * Menú web del usuario del token (`GET /auth/accesos/mi-menu-web`).
+   * Filtra por acceso activo, `showWeb`, menú activo y audiencia del usuario.
+   */
+  async getMiMenuWeb(): Promise<AccesoListResponse | null> {
+    try {
+      const resp = await firstValueFrom(this.get<AccesoListResponse>(`${this.endpoints.base}/mi-menu-web`));
+      if (resp.body?.success) return resp.body;
+      return null;
+    } catch (error: any) {
+      console.error('AccesoService.getMiMenuWeb error:', error);
+      return null;
+    }
+  }
+
+  /** Vista administrativa: todos los accesos de un rol, sin filtrar. */
   async getAccesosByRol(rolId: string): Promise<AccesoListResponse | null> {
     try {
       const resp = await firstValueFrom(this.get<AccesoListResponse>(`${this.endpoints.base}/${rolId}/rol`));

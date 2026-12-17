@@ -8,6 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { MenuService } from '../../../../services/auth/menu.service';
 import { IMenu } from '../../../../interfaces/auth';
 import { ICarousel } from '../../../../interfaces/config';
 import { UpsertMenuComponent } from '../../../auth/components/upsert-menu/upsert-menu';
@@ -40,7 +41,7 @@ const menuVacio = (): IMenu => ({
       [nuevo]="nuevo()"
       [isLoading]="isLoading()"
       [esMenuPrincipal]="esMenuPrincipal()"
-      [parentMenus]="parentMenus()"
+      [parentMenus]="parentesDisponibles()"
       [key]="key()"
       (save)="alGuardar($event)"
       (cancel)="cancel.emit()"
@@ -48,16 +49,21 @@ const menuVacio = (): IMenu => ({
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class MenuFormModalComponent {
+export class MenuFormModalComponent implements OnInit {
+  private readonly menuService = inject(MenuService);
+
   menu = input<IMenu | null>(null);
   nuevo = input<boolean>(true);
   isLoading = input<boolean>(false);
   esMenuPrincipal = input<boolean>(true);
+  /** Lista externa opcional; si viene vacía se calcula desde el backend. */
   parentMenus = input<IMenu[]>([]);
   key = input<number>(0);
 
-  save = output<IMenu>();
+  save = output<Record<string, unknown>>();
   cancel = output<void>();
+
+  private readonly todos = signal<IMenu[]>([]);
 
   readonly menuActual = computed<IMenu>(() => {
     const actual = this.menu();
@@ -65,8 +71,62 @@ export class MenuFormModalComponent {
     return { ...menuVacio(), principal: this.esMenuPrincipal() };
   });
 
+  /** Menús padre posibles: activos, sin el menú actual ni sus descendientes. */
+  readonly padresDisponibles = computed<IMenu[]>(() => {
+    const actualId = this.menu()?.id || null;
+    const todos = this.todos();
+    const excluidos = new Set<string>();
+
+    if (actualId) {
+      excluidos.add(actualId);
+      let cambio = true;
+      while (cambio) {
+        cambio = false;
+        for (const item of todos) {
+          if (
+            item.id &&
+            !excluidos.has(item.id) &&
+            item.parentMenuId &&
+            excluidos.has(item.parentMenuId)
+          ) {
+            excluidos.add(item.id);
+            cambio = true;
+          }
+        }
+      }
+    }
+
+    return todos.filter(
+      (item) => !!item.id && !excluidos.has(item.id) && item.activo !== false
+    );
+  });
+
+  readonly parentesDisponibles = computed<IMenu[]>(() => {
+    const externos = this.parentMenus();
+    return externos.length > 0 ? externos : this.padresDisponibles();
+  });
+
+  async ngOnInit(): Promise<void> {
+    const resp = await this.menuService.getMenus({ all: true });
+    if (resp?.data) this.todos.set(resp.data);
+  }
+
   alGuardar(menu: IMenu): void {
-    this.save.emit(menu);
+    // La acción del shell envía este valor directamente al endpoint
+    // (forbidNonWhitelisted): solo se incluyen los campos del DTO del menú.
+    const payload: Record<string, unknown> = {
+      label: menu.label?.trim(),
+      descripcion: menu.descripcion?.trim(),
+      icono: menu.icono?.trim(),
+      color: menu.color,
+      pathApp: menu.pathApp?.trim(),
+      pathWeb: menu.pathWeb?.trim(),
+      principal: !!menu.principal,
+      activo: !!menu.activo,
+      parentMenuId: menu.principal ? null : menu.parentMenuId || null,
+    };
+    if (menu.orden !== undefined) payload['orden'] = menu.orden;
+    this.save.emit(payload);
   }
 }
 

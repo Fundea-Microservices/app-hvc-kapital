@@ -12,7 +12,7 @@ import { UiContextoModal } from './config/dynamic-ui/models/dynamic-ui.models';
 import { CatalogoFormModalComponent } from './config/dynamic-ui/modales/catalogo-form-modal';
 import { CatalogoOpcionesModalComponent } from './config/dynamic-ui/modales/catalogo-opciones-modal';
 import {
-  SucursalFormModalComponent,
+  SedeFormModalComponent,
   RolFormModalComponent,
   PermisoFormModalComponent,
   ConfigFormModalComponent,
@@ -24,7 +24,6 @@ import {
   MenuFormModalComponent,
   CarouselPreviewModalComponent,
 } from './config/dynamic-ui/modales/fase4-modales';
-import { MenusTabsComponent } from './config/dynamic-ui/especiales/menus-tabs.component';
 import { BitacoraJsonComponent } from './config/dynamic-ui/especiales/bitacora-json.component';
 import { CarouselListaComponent } from './config/dynamic-ui/especiales/carousel-lista.component';
 import PermisosRolPageComponent from './auth/pages/permisos-rol-page/permisos-rol-page';
@@ -35,6 +34,16 @@ import AccesoPageComponent from './auth/pages/acceso-page/acceso-page';
 import ConfigGeneralPageComponent from './auth/pages/config-general-page/config-general-page';
 
 import { routes } from './app.routes';
+
+/**
+ * Interpreta `principal` de `parametrosJson` de la acción (`ABRIR_MENU` / `ABRIR_SUBMENU`).
+ * Sin valor se asume menú principal.
+ */
+function esMenuPrincipalDe(valor: unknown): boolean {
+  if (valor === undefined || valor === null || valor === '') return true;
+  if (typeof valor === 'boolean') return valor;
+  return String(valor).toLowerCase() !== 'false' && String(valor) !== '0';
+}
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -68,12 +77,13 @@ export const appConfig: ApplicationConfig = {
           anchoClase: 'sm:max-w-4xl',
         },
         {
-          codigo: 'MODAL_SUCURSAL',
-          componente: SucursalFormModalComponent,
+          codigo: 'MODAL_SEDE',
+          componente: SedeFormModalComponent,
           titulo: (contexto: UiContextoModal) =>
             contexto.fila ? 'Editar sede' : 'Nueva sede',
           inputs: (contexto: UiContextoModal) => ({
-            sucursal: contexto.fila ?? null,
+            sede: contexto.fila ?? null,
+            nuevo: !contexto.fila,
           }),
           anchoClase: 'sm:max-w-xl',
         },
@@ -131,14 +141,14 @@ export const appConfig: ApplicationConfig = {
           componente: MenuFormModalComponent,
           titulo: (contexto: UiContextoModal) =>
             contexto.datos?.['nuevo'] === false || contexto.fila
-              ? 'Editar Menú'
-              : 'Crear Menú',
+              ? 'Editar menú'
+              : 'Crear menú',
           inputs: (contexto: UiContextoModal) => ({
-            menu: contexto.datos?.['menu'] ?? contexto.fila ?? null,
-            nuevo: contexto.datos?.['nuevo'] ?? !contexto.fila,
-            esMenuPrincipal: contexto.datos?.['esMenuPrincipal'] ?? true,
-            parentMenus: contexto.datos?.['parentMenus'] ?? [],
-            key: contexto.datos?.['key'] ?? Date.now(),
+            menu: contexto.fila ?? null,
+            nuevo: !contexto.fila,
+            esMenuPrincipal: esMenuPrincipalDe(contexto.parametros?.['principal']),
+            parentMenus: [],
+            key: contexto.datos?.['key'] ?? 0,
           }),
           anchoClase: 'sm:max-w-lg',
         },
@@ -155,7 +165,6 @@ export const appConfig: ApplicationConfig = {
     {
       provide: DYNAMIC_UI_COMPONENTES,
       useValue: [
-        { codigo: 'MENUS_TABS', componente: MenusTabsComponent },
         { codigo: 'BITACORA_JSON', componente: BitacoraJsonComponent },
         { codigo: 'CARRUSEL_LISTA', componente: CarouselListaComponent },
         { codigo: 'MATRIZ_PERMISOS_ROL', componente: PermisosRolPageComponent },

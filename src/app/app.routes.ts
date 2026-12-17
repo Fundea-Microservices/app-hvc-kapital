@@ -73,7 +73,7 @@ const respaldosEstaticos: Routes =
               {
                   path: 'sedes',
                   pathMatch: 'full',
-                  loadComponent: () => import('./auth/pages/sucursal-page/sucursal-page'),
+                  loadComponent: () => import('./auth/pages/sede-page/sede-page'),
               },
               {
                   path: 'usuarios',

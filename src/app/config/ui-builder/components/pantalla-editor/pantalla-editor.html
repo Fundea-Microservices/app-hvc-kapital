@@ -74,6 +74,11 @@
           <option [value]="layout">{{ layout }}</option>
         }
       </select>
+      @if (form.controls.layout.value === 'PESTANAS') {
+        <p class="mt-1 text-[11px] text-primary-light">
+          PESTANAS muestra cada cuerpo como una pestaña (útil para vistas con varias tablas).
+        </p>
+      }
     </div>
 
     <div>

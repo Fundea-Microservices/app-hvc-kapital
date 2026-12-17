@@ -24,6 +24,7 @@ import {
 import { DynamicUiRegistry } from '../../dynamic-ui/registry/dynamic-ui.registry';
 import { DynamicUiService } from '../../dynamic-ui/services/dynamic-ui.service';
 import { AutorizacionService } from '../../../../services/auth/autorizacion.service';
+import { AuthService } from '../../../../services/auth/auth.service';
 
 /**
  * Página demo/consumidora del shell dinámico.
@@ -56,6 +57,7 @@ export default class DynamicScreenPageComponent implements OnInit {
   private readonly toastr = inject(ToastrService);
   private readonly registry = inject(DynamicUiRegistry);
   private readonly uiService = inject(DynamicUiService);
+  private readonly authService = inject(AuthService);
 
   private readonly pantallaDinamica = viewChild(DynamicScreenComponent);
   private readonly modalHost = viewChild(DynamicUiModalHostComponent);
@@ -208,6 +210,7 @@ export default class DynamicScreenPageComponent implements OnInit {
         'Éxito'
       );
       this.cerrarModal();
+      this.refrescarTrasMenu(accion);
       await this.pantallaDinamica()?.recargar();
     } catch (error: any) {
       const manejado = this.autorizacionService.handleError428(error, {
@@ -220,7 +223,10 @@ export default class DynamicScreenPageComponent implements OnInit {
           solicitud.contexto.cuerpo
         ),
         closeModal: () => this.cerrarModal(),
-        onSuccess: () => void this.pantallaDinamica()?.recargar(),
+        onSuccess: () => {
+          this.refrescarTrasMenu(accion);
+          void this.pantallaDinamica()?.recargar();
+        },
       });
 
       if (!manejado) {
@@ -233,6 +239,13 @@ export default class DynamicScreenPageComponent implements OnInit {
     } finally {
       this.modalHost()?.establecerCargando(false);
     }
+  }
+
+  /** Tras crear/editar menú, renueva el sidebar y la caché de configuración UI. */
+  private refrescarTrasMenu(accion: UiAccion): void {
+    if (!accion.endpoint?.includes('/auth/menus')) return;
+    this.uiService.invalidarCache();
+    void this.authService.refrescarAccesosActuales();
   }
 
   // ── Parámetros e interpolación ────────────────────────────────────────────

@@ -25,15 +25,35 @@
         (accion)="alAccionCabecera($event)" />
     }
 
-    @if (pantalla()?.mostrarFiltros !== false && filtros().length > 0) {
-      <app-dynamic-filters [filtros]="filtros()" (cambio)="alCambiarFiltros($event)" />
+    @if (pantalla()?.mostrarFiltros !== false && filtrosVisibles().length > 0) {
+      <app-dynamic-filters
+        [filtros]="filtros()"
+        [cuerpoActivoId]="usaPestanas() ? pestanaActiva() : null"
+        (cambio)="alCambiarFiltros($event)" />
     }
 
     <div class="p-4">
+      @if (usaPestanas() && cuerposPestanas().length > 0) {
+        <div class="flex flex-wrap mb-4 border-b border-primary-light" role="tablist">
+          @for (cuerpo of cuerposPestanas(); track cuerpo.id) {
+            <button
+              type="button"
+              role="tab"
+              class="dyn-tab px-4 py-2 text-sm"
+              [class.active]="pestanaActiva() === cuerpo.id"
+              [attr.aria-selected]="pestanaActiva() === cuerpo.id"
+              (click)="seleccionarPestana(cuerpo)">
+              {{ cuerpo.titulo || cuerpo.codigo }}
+            </button>
+          }
+        </div>
+      }
+
       @for (cuerpo of cuerpos(); track cuerpo.id) {
+        @if (!usaPestanas() || pestanaActiva() === cuerpo.id) {
         @if (cuerpo.tipo === 'TABLA') {
           <section class="mb-6 last:mb-0">
-            @if (cuerpo.titulo && cuerpos().length > 1) {
+            @if (!usaPestanas() && cuerpo.titulo && cuerpos().length > 1) {
               <h3 class="mb-2 text-sm font-semibold text-primary-dark">{{ cuerpo.titulo }}</h3>
             }
 
@@ -50,18 +70,19 @@
               [pagina]="estadoDe(cuerpo).pagina"
               [limite]="estadoDe(cuerpo).limite"
               [cargando]="estadoDe(cuerpo).cargando"
-              [botonesFila]="botonesFila()"
+              [botonesFila]="botonesFilaDe(cuerpo)"
               (accionFila)="alAccionFila($event)"
               (alternar)="alAlternar($event)"
               (paginaChange)="alCambiarPagina(cuerpo, $event)" />
           </section>
         } @else {
           <section class="mb-6 last:mb-0">
-            @if (cuerpo.titulo) {
+            @if (!usaPestanas() && cuerpo.titulo) {
               <h3 class="mb-2 text-sm font-semibold text-primary-dark">{{ cuerpo.titulo }}</h3>
             }
             <app-dynamic-body-host [cuerpo]="cuerpo" />
           </section>
+        }
         }
       }
 

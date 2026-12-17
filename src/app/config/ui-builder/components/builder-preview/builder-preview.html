@@ -58,14 +58,34 @@
               [acciones]="config.acciones" />
           }
 
-          @if (config.pantalla.mostrarFiltros !== false && config.filtros.length > 0) {
-            <app-dynamic-filters [filtros]="config.filtros" (cambio)="alFiltrar($event)" />
+          @if (config.pantalla.mostrarFiltros !== false && filtrosVisibles().length > 0) {
+            <app-dynamic-filters
+              [filtros]="config.filtros"
+              [cuerpoActivoId]="usaPestanas() ? pestanaActiva() : null"
+              (cambio)="alFiltrar($event)" />
           }
 
           <div class="p-3">
+            @if (usaPestanas() && cuerposPestanas().length > 0) {
+              <div class="flex flex-wrap mb-3 border-b border-primary-light" role="tablist">
+                @for (cuerpo of cuerposPestanas(); track cuerpo.id) {
+                  <button type="button" role="tab"
+                    class="px-3 py-1.5 text-xs border-b-2 transition"
+                    [style.border-bottom-color]="pestanaActiva() === cuerpo.id ? 'var(--hvc-accent-orange)' : 'transparent'"
+                    [style.color]="pestanaActiva() === cuerpo.id ? 'var(--hvc-primary-dark)' : 'var(--hvc-primary-light)'"
+                    [style.font-weight]="pestanaActiva() === cuerpo.id ? '600' : null"
+                    [attr.aria-selected]="pestanaActiva() === cuerpo.id"
+                    (click)="seleccionarPestana(cuerpo)">
+                    {{ cuerpo.titulo || cuerpo.codigo }}
+                  </button>
+                }
+              </div>
+            }
+
             @for (cuerpo of config.cuerpos; track cuerpo.id) {
+              @if (!usaPestanas() || pestanaActiva() === cuerpo.id) {
               <div class="mb-4 last:mb-0">
-                @if (cuerpo.titulo && config.cuerpos.length > 1) {
+                @if (!usaPestanas() && cuerpo.titulo && config.cuerpos.length > 1) {
                   <h3 class="mb-1 text-xs font-semibold text-primary-dark">{{ cuerpo.titulo }}</h3>
                 }
 
@@ -83,7 +103,7 @@
                     [pagina]="estadoDe(cuerpo).pagina"
                     [limite]="estadoDe(cuerpo).limite"
                     [cargando]="estadoDe(cuerpo).cargando"
-                    [botonesFila]="botonesFila()"
+                    [botonesFila]="botonesFilaDe(cuerpo)"
                     (paginaChange)="alCambiarPagina(cuerpo, $event)" />
                 } @else {
                   <div class="rounded border border-dashed border-primary-light/60 p-4 text-center text-xs text-primary-light">
@@ -93,6 +113,7 @@
                   </div>
                 }
               </div>
+              }
             } @empty {
               <p class="py-6 text-center text-xs text-primary-light">
                 Aún no hay cuerpos: agregue uno en la pestaña “Cuerpo y columnas”.

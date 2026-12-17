@@ -14,6 +14,7 @@ export type LayoutPantalla =
   | 'DOS_PANELES'
   | 'SOLO_LECTURA'
   | 'FORMULARIO'
+  | 'PESTANAS'
   | 'PERSONALIZADO';
 
 export type TipoAccion =
@@ -75,7 +76,8 @@ export type TipoDatoColumna =
   | 'FECHA'
   | 'BOOLEAN_SWITCH'
   | 'BADGE'
-  | 'CODIGO';
+  | 'CODIGO'
+  | 'ICONO';
 
 /** Menú/submenú resuelto (auth.Menu). */
 export interface UiMenu {
@@ -141,6 +143,8 @@ export interface ConPermisoCodigo {
 export interface UiBoton extends ConPermisoCodigo {
   id: string;
   pantallaId: string;
+  /** Cuerpo/pestaña al que pertenece. Null = global de la pantalla. */
+  cuerpoId?: string | null;
   codigo: string;
   etiqueta: string;
   icono: string | null;
@@ -162,6 +166,8 @@ export interface UiBoton extends ConPermisoCodigo {
 export interface UiFiltro extends ConPermisoCodigo {
   id: string;
   pantallaId: string;
+  /** Cuerpo/pestaña al que pertenece. Null = global de la pantalla. */
+  cuerpoId?: string | null;
   codigo: string;
   etiqueta: string;
   tipoControl: TipoControlFiltro;

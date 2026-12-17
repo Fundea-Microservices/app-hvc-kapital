@@ -13,7 +13,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { InfoTooltipComponent } from '../../../../shared/components/info-tooltip/info-tooltip';
 import { ModalGenericoComponent } from '../../../../shared/components/modal-generico/modal-generico';
-import { ModuloFiltroBorrador, nuevaClave } from '../../models/modulo-borrador.models';
+import {
+  ModuloCuerpoBorrador,
+  ModuloFiltroBorrador,
+  nuevaClave,
+} from '../../models/modulo-borrador.models';
 import {
   FUENTES_FILTRO_UI,
   OPERADORES_FILTRO_UI,
@@ -50,6 +54,8 @@ export class FiltrosEditorComponent {
   private readonly fb = inject(FormBuilder);
 
   filtros = input<ModuloFiltroBorrador[]>([]);
+  /** Cuerpos del borrador para asignar el filtro a una pestaña. */
+  cuerpos = input<ModuloCuerpoBorrador[]>([]);
   puedeCrear = input(true);
   puedeEditar = input(true);
   puedeEliminar = input(true);
@@ -70,6 +76,7 @@ export class FiltrosEditorComponent {
   readonly form = this.fb.nonNullable.group({
     codigo: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9_]+$/)]],
     etiqueta: ['', Validators.required],
+    cuerpoId: [''],
     tipoControl: ['TEXTO' as ModuloFiltroBorrador['tipoControl'], Validators.required],
     campoQuery: ['', Validators.required],
     operador: ['LIKE' as ModuloFiltroBorrador['operador']],
@@ -150,6 +157,7 @@ export class FiltrosEditorComponent {
 
     const filtro: ModuloFiltroBorrador = {
       clave: nuevaClave('filtro'),
+      cuerpoId: null,
       codigo: '',
       etiqueta: '',
       tipoControl: 'TEXTO',
@@ -195,12 +203,24 @@ export class FiltrosEditorComponent {
 
   // ── Resumen (modo Ver) ────────────────────────────────────────────────────
 
+  /** Cuerpos ya persistidos (con id) a los que se puede asignar el filtro. */
+  cuerposConId(): ModuloCuerpoBorrador[] {
+    return this.cuerpos().filter((cuerpo) => !!cuerpo.id);
+  }
+
+  nombreCuerpo(cuerpoId: string | null): string {
+    if (!cuerpoId) return 'Global (todos)';
+    const cuerpo = this.cuerpos().find((item) => item.id === cuerpoId);
+    return cuerpo ? (cuerpo.titulo || cuerpo.codigo) : cuerpoId;
+  }
+
   resumenFiltro(
     filtro: ModuloFiltroBorrador
   ): Array<{ etiqueta: string; valor: string }> {
     return [
       { etiqueta: 'Código', valor: filtro.codigo || '—' },
       { etiqueta: 'Etiqueta', valor: filtro.etiqueta || '—' },
+      { etiqueta: 'Cuerpo / pestaña', valor: this.nombreCuerpo(filtro.cuerpoId) },
       { etiqueta: 'Control', valor: filtro.tipoControl },
       { etiqueta: 'Campo query', valor: filtro.campoQuery || '—' },
       { etiqueta: 'Operador', valor: filtro.operador },
@@ -276,6 +296,7 @@ export class FiltrosEditorComponent {
       {
         codigo: filtro.codigo,
         etiqueta: filtro.etiqueta,
+        cuerpoId: filtro.cuerpoId ?? '',
         tipoControl: filtro.tipoControl,
         campoQuery: filtro.campoQuery,
         operador: filtro.operador,
@@ -311,6 +332,7 @@ export class FiltrosEditorComponent {
 
     filtro.codigo = valor.codigo.trim().toUpperCase();
     filtro.etiqueta = valor.etiqueta.trim();
+    filtro.cuerpoId = valor.cuerpoId || null;
     filtro.tipoControl = valor.tipoControl;
     filtro.campoQuery = valor.campoQuery.trim();
     filtro.operador = valor.operador;
