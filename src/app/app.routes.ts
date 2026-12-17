@@ -56,11 +56,6 @@ const respaldosEstaticos: Routes =
                   loadComponent: () => import('./auth/pages/rol-page/rol-page'),
               },
               {
-                  path: 'puestos',
-                  pathMatch: 'full',
-                  loadComponent: () => import('./auth/pages/puesto-page/puesto-page'),
-              },
-              {
                   path: 'permisos',
                   pathMatch: 'full',
                   loadComponent: () => import('./auth/pages/permiso-page/permiso-page'),
@@ -187,12 +182,6 @@ export const routes: Routes = [
                         path: 'roles',
                         canMatch: [pantallaDinamicaDisponible('CONFIG_ROLES')],
                         data: { codigoPantalla: 'CONFIG_ROLES' },
-                        loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
-                    },
-                    {
-                        path: 'puestos',
-                        canMatch: [pantallaDinamicaDisponible('CONFIG_PUESTOS')],
-                        data: { codigoPantalla: 'CONFIG_PUESTOS' },
                         loadComponent: () => import('./config/pages/dynamic-screen-page/dynamic-screen-page'),
                     },
                     {

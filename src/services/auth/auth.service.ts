@@ -183,8 +183,9 @@ export class AuthService extends HttpService {
       return null;
     } catch (error: any) {
       console.log("🚀 ~ UsuariosService ~ login ~ error:", error)
-      this.toastr.error(error?.error?.message || 'Error al iniciar sesión', 'Error');
-      return null;
+      const message = error?.error?.message || 'Error al iniciar sesión';
+      this.toastr.error(message, 'Error');
+      return { success: false, statusCode: error?.status, message } as LoginResponse;
     }
   }
 

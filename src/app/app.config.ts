@@ -12,7 +12,6 @@ import { UiContextoModal } from './config/dynamic-ui/models/dynamic-ui.models';
 import { CatalogoFormModalComponent } from './config/dynamic-ui/modales/catalogo-form-modal';
 import { CatalogoOpcionesModalComponent } from './config/dynamic-ui/modales/catalogo-opciones-modal';
 import {
-  PuestoFormModalComponent,
   SucursalFormModalComponent,
   RolFormModalComponent,
   PermisoFormModalComponent,
@@ -67,16 +66,6 @@ export const appConfig: ApplicationConfig = {
             catalogo: contexto.fila ?? null,
           }),
           anchoClase: 'sm:max-w-4xl',
-        },
-        {
-          codigo: 'MODAL_PUESTO',
-          componente: PuestoFormModalComponent,
-          titulo: (contexto: UiContextoModal) =>
-            contexto.fila ? 'Editar puesto' : 'Nuevo puesto',
-          inputs: (contexto: UiContextoModal) => ({
-            puesto: contexto.fila ?? null,
-          }),
-          anchoClase: 'sm:max-w-md',
         },
         {
           codigo: 'MODAL_SUCURSAL',

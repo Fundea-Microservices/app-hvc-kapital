@@ -21,7 +21,6 @@ import {
   TipoConfiguracion,
 } from '../../../../interfaces/auth';
 import { IConfigFuncionalidad, IConfigModulo } from '../../../../interfaces/config';
-import { UpsertPuestoComponent } from '../../../auth/components/upsert-puesto/upsert-puesto.component';
 import { UpsertSucursalComponent } from '../../../auth/components/upsert-sucursal/upsert-sucursal';
 import { UpsertRolComponent } from '../../../auth/components/upsert-rol/upsert-rol';
 import { UpsertPermisoComponent } from '../../../auth/components/upsert-permiso/upsert-permiso';
@@ -50,40 +49,6 @@ const limpiarId = (valor: unknown): string | undefined => {
   }
   return texto;
 };
-
-// ── Puestos ──────────────────────────────────────────────────────────────────
-
-@Component({
-  selector: 'app-dynamic-ui-puesto-form-modal',
-  standalone: true,
-  imports: [UpsertPuestoComponent],
-  template: `
-    <app-upsert-puesto
-      [puesto]="puestoActual()"
-      [nuevo]="nuevo()"
-      [isLoading]="isLoading()"
-      (save)="alGuardar($event)"
-      (cancel)="cancel.emit()"
-    />
-  `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
-})
-export class PuestoFormModalComponent {
-  puesto = input<IPuesto | null>(null);
-  nuevo = input<boolean>(true);
-  isLoading = input<boolean>(false);
-
-  save = output<Record<string, unknown>>();
-  cancel = output<void>();
-
-  readonly puestoActual = computed<IPuesto>(
-    () => this.puesto() ?? { nombre: '' }
-  );
-
-  alGuardar(puesto: IPuesto): void {
-    this.save.emit({ nombre: limpiarTexto(puesto.nombre) });
-  }
-}
 
 // ── Sucursales ───────────────────────────────────────────────────────────────
 
@@ -436,7 +401,12 @@ export class UsuarioFormModalComponent implements OnInit {
     const clave = limpiarTexto(u['clave']);
     if (clave) payload['clave'] = clave;
 
-    for (const campo of ['nombre2', 'nombre3', 'apellido2', 'apellido3', 'documento', 'tipoDocumento']) {
+    for (const campo of [
+      'nombre2', 'nombre3', 'apellido2', 'apellido3',
+      'documento', 'tipoDocumento', 'identificacionTributaria',
+      'fechaNacimiento', 'direccion', 'codigoEmpleado', 'fechaIngreso',
+      'telefono', 'metodoAutenticacion', 'fotoUrl', 'huella',
+    ]) {
       const valor = limpiarTexto(u[campo]);
       if (valor) payload[campo] = valor;
     }
@@ -445,16 +415,16 @@ export class UsuarioFormModalComponent implements OnInit {
     const sucursalId = limpiarId(u['sucursalId']);
     if (puestoId) payload['puestoId'] = puestoId;
     if (sucursalId) payload['sucursalId'] = sucursalId;
-
-    for (const campo of ['fotoUrl', 'huella']) {
-      const valor = limpiarTexto(u[campo]);
-      if (valor) payload[campo] = valor;
+    for (const campo of ['sexoId', 'areaId', 'paisId', 'departamentoId', 'municipioId']) {
+      const id = limpiarId(u[campo]);
+      if (id) payload[campo] = id;
     }
 
     const authCode = limpiarTexto(u['auth_code']);
     if (authCode) payload['auth_code'] = authCode;
-    if (u['autoriza'] !== undefined && u['autoriza'] !== null) {
-      payload['autoriza'] = u['autoriza'];
+    const autoriza = u['autoriza'] ?? u['autorizaAcciones'];
+    if (autoriza !== undefined && autoriza !== null) {
+      payload['autoriza'] = autoriza;
     }
 
     return payload;
@@ -472,19 +442,34 @@ export class UsuarioFormModalComponent implements OnInit {
       userName: limpiarTexto(u['userName']),
       correo: limpiarTexto(u['correo']),
       rolId,
-      puestoId: limpiarId(u['puestoId']),
-      sucursalId: limpiarId(u['sucursalId']),
+      puestoId: limpiarId(u['puestoId']) ?? null,
+      sucursalId: limpiarId(u['sucursalId']) ?? null,
       activo: !!u['activo'],
+      sexoId: limpiarId(u['sexoId']) ?? null,
+      areaId: limpiarId(u['areaId']) ?? null,
+      paisId: limpiarId(u['paisId']) ?? null,
+      departamentoId: limpiarId(u['departamentoId']) ?? null,
+      municipioId: limpiarId(u['municipioId']) ?? null,
     };
 
+    for (const campo of [
+      'documento', 'tipoDocumento', 'identificacionTributaria',
+      'fechaNacimiento', 'direccion', 'codigoEmpleado', 'fechaIngreso',
+      'telefono', 'metodoAutenticacion', 'fotoUrl', 'huella',
+    ]) {
+      const valor = limpiarTexto(u[campo]);
+      payload[campo] = valor || null;
+    }
+
+    const autoriza = u['autoriza'] ?? u['autorizaAcciones'];
     const authCode = limpiarTexto(u['auth_code']);
     if (authCode) {
       payload['auth_code'] = authCode;
-    } else if (u['autoriza'] === false) {
+    } else if (autoriza === false) {
       payload['auth_code'] = null;
     }
-    if (u['autoriza'] !== undefined && u['autoriza'] !== null) {
-      payload['autoriza'] = u['autoriza'];
+    if (autoriza !== undefined && autoriza !== null) {
+      payload['autoriza'] = autoriza;
     }
 
     return payload;

@@ -6,16 +6,30 @@ import {
   inject,
   input,
   effect,
-  signal
+  signal,
+  computed
 } from '@angular/core';
 
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, AsyncValidatorFn } from '@angular/forms';
 import { IUsuario, IPuesto, IRol, ISucursal, METODOS_AUTENTICACION, ROL_DEFAULT_CONFIG_KEY, ROL_POR_DEFECTO_SENTINEL } from '../../../../interfaces/auth';
+import { CatalogoOpcionDto } from '../../../../interfaces/catalogos';
 import { UsuariosService } from '../../../../services/auth/usuarios.service';
 import { ConfigService } from '../../../../services/auth/config.service';
+import { CatalogoService } from '../../../../services/auth/catalogo.service';
 import { ToastrService } from 'ngx-toastr';
 import { from, of } from 'rxjs';
 import { first, map } from 'rxjs/operators';
+
+const fechaHoy = (): string => {
+  const d = new Date();
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+};
+
+const normalizarFecha = (valor?: string | null): string => {
+  if (!valor) return '';
+  return String(valor).slice(0, 10);
+};
 
 @Component({
   selector: 'app-upsert-usuario',
@@ -29,6 +43,7 @@ export class UpsertUsuarioComponent {
   private fb = inject(FormBuilder);
   private usuariosService = inject(UsuariosService);
   private configService = inject(ConfigService);
+  private catalogoService = inject(CatalogoService);
   private toastr = inject(ToastrService);
   public metodosDisponibles = METODOS_AUTENTICACION;
   readonly rolPorDefectoSentinel = ROL_POR_DEFECTO_SENTINEL;
@@ -54,11 +69,44 @@ export class UpsertUsuarioComponent {
   /** Visibilidad del campo "Código de Autorización" (auth_code) */
   showAuthCode = signal(false);
 
+  // ── Catálogos maestros ────────────────────────────────────────────────
+  sexos = signal<CatalogoOpcionDto[]>([]);
+  tiposDocumento = signal<CatalogoOpcionDto[]>([]);
+  areas = signal<CatalogoOpcionDto[]>([]);
+  paises = signal<CatalogoOpcionDto[]>([]);
+  departamentos = signal<CatalogoOpcionDto[]>([]);
+  municipios = signal<CatalogoOpcionDto[]>([]);
+
+  paisSeleccionado = signal('');
+  departamentoSeleccionado = signal('');
+
+  departamentosDisponibles = computed(() => {
+    const paisId = this.paisSeleccionado();
+    if (!paisId) return [];
+    return this.departamentos().filter((d) => d.opcionPadreId === paisId);
+  });
+
+  municipiosDisponibles = computed(() => {
+    const departamentoId = this.departamentoSeleccionado();
+    if (!departamentoId) return [];
+    return this.municipios().filter((m) => m.opcionPadreId === departamentoId);
+  });
+
+  private catalogosCargados = false;
+
   constructor() {
     effect(() => {
       const isNuevo = this.nuevo();
       const u = this.usuario();
       const _ = this.key();
+
+      this.paisSeleccionado.set(u?.paisId ?? '');
+      this.departamentoSeleccionado.set(u?.departamentoId ?? '');
+
+      if (!this.autoEdit() && !this.catalogosCargados) {
+        this.catalogosCargados = true;
+        void this.cargarCatalogos();
+      }
 
       const newForm = this.fb.group({
         nombre1: [u?.nombre1 ?? '', [Validators.required, Validators.minLength(2)]],
@@ -67,8 +115,18 @@ export class UpsertUsuarioComponent {
         apellido1: [u?.apellido1 ?? '', [Validators.required, Validators.minLength(2)]],
         apellido2: [u?.apellido2 ?? ''],
         apellido3: [u?.apellido3 ?? ''],
-        documento: [u?.documento ?? '', [Validators.maxLength(20)]],
+        sexoId: [u?.sexoId ?? ''],
         tipoDocumento: [u?.tipoDocumento ?? ''],
+        documento: [u?.documento ?? '', [Validators.maxLength(20)]],
+        identificacionTributaria: [u?.identificacionTributaria ?? ''],
+        fechaNacimiento: [normalizarFecha(u?.fechaNacimiento)],
+        direccion: [u?.direccion ?? ''],
+        codigoEmpleado: [u?.codigoEmpleado ?? ''],
+        areaId: [u?.areaId ?? ''],
+        fechaIngreso: [normalizarFecha(u?.fechaIngreso) || (isNuevo ? fechaHoy() : '')],
+        paisId: [u?.paisId ?? ''],
+        departamentoId: [u?.departamentoId ?? ''],
+        municipioId: [u?.municipioId ?? ''],
         userName: [u?.userName ?? '', [Validators.required, Validators.minLength(4)]],
         correo: [u?.correo ?? '', [Validators.required, Validators.email]],
         telefono: [u?.telefono ?? '', [Validators.maxLength(20)]],
@@ -77,7 +135,7 @@ export class UpsertUsuarioComponent {
         puestoId: [u?.puestoId ?? ''],
         sucursalId: [u?.sucursalId ?? ''],
         activo: [u?.activo ?? true],
-        clave: [''], 
+        clave: [''],
         auth_code: this.fb.control(
           u?.auth_code ?? '',
           {
@@ -98,8 +156,18 @@ export class UpsertUsuarioComponent {
           apellido1: '',
           apellido2: '',
           apellido3: '',
-          documento: '',
+          sexoId: '',
           tipoDocumento: '',
+          documento: '',
+          identificacionTributaria: '',
+          fechaNacimiento: '',
+          direccion: '',
+          codigoEmpleado: '',
+          areaId: '',
+          fechaIngreso: fechaHoy(),
+          paisId: '',
+          departamentoId: '',
+          municipioId: '',
           userName: '',
           correo: '',
           telefono: '',
@@ -112,6 +180,8 @@ export class UpsertUsuarioComponent {
           auth_code: '',
           autoriza: false,
         });
+        this.paisSeleccionado.set('');
+        this.departamentoSeleccionado.set('');
       }
 
       // Reglas cruzadas autoriza ↔ auth_code.
@@ -124,6 +194,53 @@ export class UpsertUsuarioComponent {
 
       this.form.set(newForm);
     });
+  }
+
+  private async cargarCatalogos(): Promise<void> {
+    const [sexos, tiposDocumento, areas, paises, departamentos, municipios] = await Promise.all([
+      this.catalogoService.getOpcionesPorCodigo('SEXO', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('TIPO_DOCUMENTO', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('AREA_UNIDAD', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('PAIS', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('DEPARTAMENTO', { todos: true }),
+      this.catalogoService.getOpcionesPorCodigo('MUNICIPIO', { todos: true }),
+    ]);
+
+    const ordenar = (resp: any): CatalogoOpcionDto[] =>
+      (resp?.data?.opciones ?? [])
+        .filter((o: CatalogoOpcionDto) => o.activo)
+        .sort((a: CatalogoOpcionDto, b: CatalogoOpcionDto) => a.orden - b.orden);
+
+    this.sexos.set(ordenar(sexos));
+    this.tiposDocumento.set(ordenar(tiposDocumento));
+    this.areas.set(ordenar(areas));
+    this.paises.set(ordenar(paises));
+    this.departamentos.set(ordenar(departamentos));
+    this.municipios.set(ordenar(municipios));
+  }
+
+  onPaisChange(paisId: string): void {
+    this.paisSeleccionado.set(paisId);
+    const departamentoActual = this.form().get('departamentoId')?.value;
+    if (
+      departamentoActual &&
+      !this.departamentosDisponibles().some((d) => d.id === departamentoActual)
+    ) {
+      this.form().get('departamentoId')?.setValue('');
+      this.form().get('municipioId')?.setValue('');
+      this.departamentoSeleccionado.set('');
+    }
+  }
+
+  onDepartamentoChange(departamentoId: string): void {
+    this.departamentoSeleccionado.set(departamentoId);
+    const municipioActual = this.form().get('municipioId')?.value;
+    if (
+      municipioActual &&
+      !this.municipiosDisponibles().some((m) => m.id === municipioActual)
+    ) {
+      this.form().get('municipioId')?.setValue('');
+    }
   }
 
   get btnText(): string {
@@ -163,14 +280,29 @@ export class UpsertUsuarioComponent {
       ? raw.auth_code.trim()
       : null;
 
+    const textoONull = (valor: unknown): string | null => {
+      const texto = typeof valor === 'string' ? valor.trim() : '';
+      return texto === '' ? null : texto;
+    };
+
     const value: IUsuario = {
       ...this.usuario(),
       ...raw,
       rolId,
-      telefono: typeof raw.telefono === 'string' && raw.telefono.trim() !== '' ? raw.telefono.trim() : null,
+      telefono: textoONull(raw.telefono),
       metodoAutenticacion: raw.metodoAutenticacion || 'Local',
-      documento: typeof raw.documento === 'string' && raw.documento.trim() !== '' ? raw.documento.trim() : null,
-      tipoDocumento: typeof raw.tipoDocumento === 'string' && raw.tipoDocumento.trim() !== '' ? raw.tipoDocumento.trim() : null,
+      documento: textoONull(raw.documento),
+      tipoDocumento: textoONull(raw.tipoDocumento),
+      sexoId: raw.sexoId || undefined,
+      identificacionTributaria: textoONull(raw.identificacionTributaria),
+      fechaNacimiento: raw.fechaNacimiento || undefined,
+      direccion: textoONull(raw.direccion),
+      codigoEmpleado: textoONull(raw.codigoEmpleado),
+      areaId: raw.areaId || undefined,
+      fechaIngreso: raw.fechaIngreso || undefined,
+      paisId: raw.paisId || undefined,
+      departamentoId: raw.departamentoId || undefined,
+      municipioId: raw.municipioId || undefined,
       puestoId: raw.puestoId || undefined,
       sucursalId: raw.sucursalId || undefined,
       auth_code: authCode,

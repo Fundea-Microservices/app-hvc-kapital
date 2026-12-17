@@ -100,10 +100,23 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
         huella,
         activo,
         documento,
-        tipoDocumento,        
+        tipoDocumento,
+        sexoId,
+        identificacionTributaria,
+        fechaNacimiento,
+        direccion,
+        codigoEmpleado,
+        areaId,
+        fechaIngreso,
+        paisId,
+        departamentoId,
+        municipioId,
+        telefono,
+        metodoAutenticacion,
         lastPasswordUpdate,
         auth_code,
-        autoriza
+        autoriza,
+        autorizaAcciones,
       } = usuario as any;
 
       // 1. Calcular nombreCompleto si no se provee
@@ -140,13 +153,25 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
       if (apellido3 && apellido3.trim() !== '') rawPayload['apellido3'] = apellido3;
       if (documento && documento.trim() !== '') rawPayload['documento'] = documento;
       if (tipoDocumento && tipoDocumento.trim() !== '') rawPayload['tipoDocumento'] = tipoDocumento;
+      if (identificacionTributaria && String(identificacionTributaria).trim() !== '') rawPayload['identificacionTributaria'] = String(identificacionTributaria).trim();
+      if (fechaNacimiento) rawPayload['fechaNacimiento'] = fechaNacimiento;
+      if (direccion && String(direccion).trim() !== '') rawPayload['direccion'] = String(direccion).trim();
+      if (codigoEmpleado && String(codigoEmpleado).trim() !== '') rawPayload['codigoEmpleado'] = String(codigoEmpleado).trim();
+      if (fechaIngreso) rawPayload['fechaIngreso'] = fechaIngreso;
+      if (telefono && String(telefono).trim() !== '') rawPayload['telefono'] = String(telefono).trim();
+      if (metodoAutenticacion) rawPayload['metodoAutenticacion'] = metodoAutenticacion;
+      for (const [campo, valor] of Object.entries({ sexoId, areaId, paisId, departamentoId, municipioId })) {
+        const id = this.limpiarId(valor as string | null | undefined);
+        if (id) rawPayload[campo] = id;
+      }
 
       if (finalPuestoId) rawPayload['puestoId'] = finalPuestoId;
       if (finalSucursalId && finalSucursalId.trim() !== '') rawPayload['sucursalId'] = finalSucursalId;
       if (fotoUrl && fotoUrl.trim() !== '') rawPayload['fotoUrl'] = fotoUrl;
       if (huella && huella.trim() !== '') rawPayload['huella'] = huella;
       if (typeof auth_code === 'string' && auth_code.trim() !== '') rawPayload['auth_code'] = auth_code.trim();
-      if (autoriza !== undefined && autoriza !== null) rawPayload['autoriza'] = autoriza;
+      const valorAutoriza = autoriza ?? autorizaAcciones;
+      if (valorAutoriza !== undefined && valorAutoriza !== null) rawPayload['autoriza'] = valorAutoriza;
 
       // NOTA: Si el backend ya tiene @Type(() => Date) en el DTO, puedes descomentar la siguiente línea:
       //if (lastPasswordUpdate) rawPayload['lastPasswordUpdate'] = new Date(lastPasswordUpdate).toISOString();   
@@ -177,7 +202,19 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
 
   async updateUsuario(usuario: IUsuario): Promise<UsuarioResponse | null> {
     try {
-      const { id, nombre1, nombre2, nombre3, apellido1, apellido2, apellido3, userName, correo, rolId, puestoId, sucursalId, activo, auth_code, autoriza } = usuario as any;
+      const {
+        id, nombre1, nombre2, nombre3, apellido1, apellido2, apellido3,
+        userName, correo, rolId, puestoId, sucursalId, activo,
+        documento, tipoDocumento, telefono, metodoAutenticacion, fotoUrl, huella,
+        sexoId, identificacionTributaria, fechaNacimiento, direccion,
+        codigoEmpleado, areaId, fechaIngreso, paisId, departamentoId, municipioId,
+        auth_code, autoriza, autorizaAcciones,
+      } = usuario as any;
+
+      const opcionalTexto = (valor: unknown): string | null => {
+        const texto = typeof valor === 'string' ? valor.trim() : '';
+        return texto === '' ? null : texto;
+      };
 
       // Calcular nombreCompleto igual que en createUsuario
       const nombreCompleto = [nombre1, nombre2, nombre3, apellido1, apellido2, apellido3]
@@ -193,10 +230,27 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
         nombreCompleto,
         nombre1, nombre2, nombre3, apellido1, apellido2, apellido3,
         userName, correo, rolId: finalRolId,
-        puestoId: this.limpiarId(puestoId),
-        sucursalId: this.limpiarId(sucursalId),
+        puestoId: this.limpiarId(puestoId) ?? null,
+        sucursalId: this.limpiarId(sucursalId) ?? null,
         activo,
+        documento: opcionalTexto(documento),
+        tipoDocumento: opcionalTexto(tipoDocumento),
+        telefono: opcionalTexto(telefono),
+        metodoAutenticacion: metodoAutenticacion || undefined,
+        fotoUrl: opcionalTexto(fotoUrl) ?? undefined,
+        huella: opcionalTexto(huella) ?? undefined,
+        sexoId: this.limpiarId(sexoId) ?? null,
+        identificacionTributaria: opcionalTexto(identificacionTributaria),
+        fechaNacimiento: opcionalTexto(fechaNacimiento),
+        direccion: opcionalTexto(direccion),
+        codigoEmpleado: opcionalTexto(codigoEmpleado),
+        areaId: this.limpiarId(areaId) ?? null,
+        fechaIngreso: opcionalTexto(fechaIngreso),
+        paisId: this.limpiarId(paisId) ?? null,
+        departamentoId: this.limpiarId(departamentoId) ?? null,
+        municipioId: this.limpiarId(municipioId) ?? null,
       };
+      const valorAutoriza = autoriza ?? autorizaAcciones;
 
       // auth_code: viaja solo si tiene valor real. Si el usuario no autoriza
       // (autoriza=false) y el código viene vacío/null, se envía null explícito
@@ -204,10 +258,10 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
       const authCodeLimpio = typeof auth_code === 'string' ? auth_code.trim() : '';
       if (authCodeLimpio !== '') {
         payload['auth_code'] = authCodeLimpio;
-      } else if (autoriza === false) {
+      } else if (valorAutoriza === false) {
         payload['auth_code'] = null;
       }
-      if (autoriza !== undefined && autoriza !== null) payload['autoriza'] = autoriza;
+      if (valorAutoriza !== undefined && valorAutoriza !== null) payload['autoriza'] = valorAutoriza;
 
       const resp = await firstValueFrom(this.put<UsuarioResponse>(`${this.endpoints.usuarios}/${id}`, payload));
       if (resp.body?.success) {
