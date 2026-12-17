@@ -94,8 +94,8 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
         clave,
         rolId,
         puestoId,
-        sucursal_id,
-        sucursalId,
+        sede_id,
+        sedeId,
         fotoUrl,
         huella,
         activo,
@@ -131,7 +131,7 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
       // 2. Resolver IDs obligatorios y opcionales. rolId siempre debe ser UUID.
       const finalRolId = await this.resolverRolId(rolId ?? (usuario as any)?.rol?.id ?? (usuario as any)?.rol?.rolId);
       if (!finalRolId) return null;
-      const finalSucursalId = sucursalId ?? sucursal_id;
+      const finalSedeId = sedeId ?? sede_id;
       const finalPuestoId = puestoId && puestoId.trim() !== '' ? puestoId : undefined;
 
       // 3. Payload base con los campos requeridos por el DTO
@@ -166,7 +166,7 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
       }
 
       if (finalPuestoId) rawPayload['puestoId'] = finalPuestoId;
-      if (finalSucursalId && finalSucursalId.trim() !== '') rawPayload['sucursalId'] = finalSucursalId;
+      if (finalSedeId && finalSedeId.trim() !== '') rawPayload['sedeId'] = finalSedeId;
       if (fotoUrl && fotoUrl.trim() !== '') rawPayload['fotoUrl'] = fotoUrl;
       if (huella && huella.trim() !== '') rawPayload['huella'] = huella;
       if (typeof auth_code === 'string' && auth_code.trim() !== '') rawPayload['auth_code'] = auth_code.trim();
@@ -204,7 +204,7 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
     try {
       const {
         id, nombre1, nombre2, nombre3, apellido1, apellido2, apellido3,
-        userName, correo, rolId, puestoId, sucursalId, activo,
+        userName, correo, rolId, puestoId, sedeId, activo,
         documento, tipoDocumento, telefono, metodoAutenticacion, fotoUrl, huella,
         sexoId, identificacionTributaria, fechaNacimiento, direccion,
         codigoEmpleado, areaId, fechaIngreso, paisId, departamentoId, municipioId,
@@ -231,7 +231,7 @@ async createUsuario(usuario: Omit<IUsuario, 'usuarioId' | 'created_at' | 'update
         nombre1, nombre2, nombre3, apellido1, apellido2, apellido3,
         userName, correo, rolId: finalRolId,
         puestoId: this.limpiarId(puestoId) ?? null,
-        sucursalId: this.limpiarId(sucursalId) ?? null,
+        sedeId: this.limpiarId(sedeId) ?? null,
         activo,
         documento: opcionalTexto(documento),
         tipoDocumento: opcionalTexto(tipoDocumento),

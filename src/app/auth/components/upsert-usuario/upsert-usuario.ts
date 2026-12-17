@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, AsyncValidatorFn } from '@angular/forms';
-import { IUsuario, IPuesto, IRol, ISucursal, METODOS_AUTENTICACION, ROL_DEFAULT_CONFIG_KEY, ROL_POR_DEFECTO_SENTINEL } from '../../../../interfaces/auth';
+import { IUsuario, IPuesto, IRol, ISede, METODOS_AUTENTICACION, ROL_DEFAULT_CONFIG_KEY, ROL_POR_DEFECTO_SENTINEL } from '../../../../interfaces/auth';
 import { CatalogoOpcionDto } from '../../../../interfaces/catalogos';
 import { UsuariosService } from '../../../../services/auth/usuarios.service';
 import { ConfigService } from '../../../../services/auth/config.service';
@@ -51,7 +51,7 @@ export class UpsertUsuarioComponent {
   usuario = input.required<IUsuario>();
   roles = input<IRol[]>([]);
   puestos = input<IPuesto[]>([]);
-  sucursales = input<ISucursal[]>([]);
+  sedes = input<ISede[]>([]);
   nuevo = input<boolean>(true);
   isLoading = input<boolean>(false);
   key = input<number>(0);
@@ -133,7 +133,7 @@ export class UpsertUsuarioComponent {
         metodoAutenticacion: [u?.metodoAutenticacion ?? 'Por Defecto', [Validators.required]] as any,
         rolId: [u?.rolId || ROL_POR_DEFECTO_SENTINEL, [Validators.required]],
         puestoId: [u?.puestoId ?? ''],
-        sucursalId: [u?.sucursalId ?? ''],
+        sedeId: [u?.sedeId ?? ''],
         activo: [u?.activo ?? true],
         clave: [''],
         auth_code: this.fb.control(
@@ -174,7 +174,7 @@ export class UpsertUsuarioComponent {
           metodoAutenticacion: 'Por Defecto',
           rolId: ROL_POR_DEFECTO_SENTINEL,
           puestoId: '',
-          sucursalId: '',
+          sedeId: '',
           activo: true,
           clave: '',
           auth_code: '',
@@ -304,7 +304,7 @@ export class UpsertUsuarioComponent {
       departamentoId: raw.departamentoId || undefined,
       municipioId: raw.municipioId || undefined,
       puestoId: raw.puestoId || undefined,
-      sucursalId: raw.sucursalId || undefined,
+      sedeId: raw.sedeId || undefined,
       auth_code: authCode,
       autoriza,
     } as IUsuario;
