@@ -1,0 +1,36 @@
+name: "Build Frontend (Angular)"
+
+on:
+  workflow_call:
+    inputs:
+      runner-tag:
+        description: "Etiqueta específica del runner (ej. hvc o production)"
+        required: true
+        type: string
+      environment-name:
+        description: "Nombre del ambiente (solo informativo): development, testing o production"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  compilar-frontend:
+    name: "Compilar Frontend (${{ inputs.environment-name }})"
+    runs-on: [self-hosted, Linux, X64, "${{ inputs.runner-tag }}"]
+    steps:
+      - name: Checkout del repositorio Frontend
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Instalar dependencias
+        run: npm ci --prefer-offline --no-audit
+
+      - name: Compilar Angular (ng build)
+        run: npx ng build --configuration=production
