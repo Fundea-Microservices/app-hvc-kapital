@@ -39,6 +39,7 @@ jobs:
       runner-tag: "hvctesting"
       # Misma ruta que en develop: nginx del clon ya la sirve.
       deploy-dir: "/var/www/app-hvc-kapital/browser"
-      # Requiere el GitHub Environment "testing" con los secrets
-      # HVC_DEV_API_URL y HVC_DEV_PREFIX. También define envName = 'testing'.
+      # Usa los secrets propios de testing HVC_TEST_API_URL y HVC_TEST_PREFIX
+      # (deploy-frontend.yml los elige por este nombre). También define
+      # envName = 'testing'.
       environment-name: "testing"

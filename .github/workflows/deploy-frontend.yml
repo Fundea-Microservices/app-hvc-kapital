@@ -53,15 +53,21 @@ jobs:
         run: npm ci --prefer-offline --no-audit
 
       - name: Generar environment.ts con Secrets de GitHub
+        env:
+          # Testing usa sus propios secrets (HVC_TEST_*) para no apuntar al API
+          # de develop. Develop y producción siguen usando HVC_DEV_* (producción
+          # los sobrescribe con los secrets de su GitHub Environment, si existen).
+          API_URL: ${{ inputs.environment-name == 'testing' && secrets.HVC_TEST_API_URL || secrets.HVC_DEV_API_URL }}
+          API_PREFIX: ${{ inputs.environment-name == 'testing' && secrets.HVC_TEST_PREFIX || secrets.HVC_DEV_PREFIX }}
+          SECRET_NAMES: ${{ inputs.environment-name == 'testing' && 'HVC_TEST_API_URL o HVC_TEST_PREFIX' || 'HVC_DEV_API_URL o HVC_DEV_PREFIX' }}
         run: |
           mkdir -p src/environments
-          API_URL="${{ secrets.HVC_DEV_API_URL }}"
-          API_PREFIX="${{ secrets.HVC_DEV_PREFIX }}"
 
           if [ -z "${API_URL}" ] || [ -z "${API_PREFIX}" ]; then
-            echo "❌ Faltan secrets requeridos en el environment '${{ inputs.environment-name }}': HVC_DEV_API_URL o HVC_DEV_PREFIX están vacíos."
+            echo "❌ Faltan secrets requeridos para '${{ inputs.environment-name }}': ${SECRET_NAMES} están vacíos."
             exit 1
           fi
+          echo "ℹ️  Generando environment.ts para '${{ inputs.environment-name }}' con ${SECRET_NAMES}."
 
           # Sobrescribe environment.ts usando los secrets del environment
           cat <<EOF > src/environments/environment.ts
