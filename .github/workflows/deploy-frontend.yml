@@ -57,11 +57,26 @@ jobs:
           # Testing usa sus propios secrets (HVC_TEST_*) para no apuntar al API
           # de develop. Develop y producción siguen usando HVC_DEV_* (producción
           # los sobrescribe con los secrets de su GitHub Environment, si existen).
-          API_URL: ${{ inputs.environment-name == 'testing' && secrets.HVC_TEST_API_URL || secrets.HVC_DEV_API_URL }}
-          API_PREFIX: ${{ inputs.environment-name == 'testing' && secrets.HVC_TEST_PREFIX || secrets.HVC_DEV_PREFIX }}
-          SECRET_NAMES: ${{ inputs.environment-name == 'testing' && 'HVC_TEST_API_URL o HVC_TEST_PREFIX' || 'HVC_DEV_API_URL o HVC_DEV_PREFIX' }}
+          # La elección se hace en bash y NO con "cond && a || b" en la expresión:
+          # si el secret de testing llega vacío, "&& ||" cae en silencio a los de
+          # develop en lugar de fallar.
+          ENV_NAME: ${{ inputs.environment-name }}
+          TEST_API_URL: ${{ secrets.HVC_TEST_API_URL }}
+          TEST_API_PREFIX: ${{ secrets.HVC_TEST_PREFIX }}
+          DEV_API_URL: ${{ secrets.HVC_DEV_API_URL }}
+          DEV_API_PREFIX: ${{ secrets.HVC_DEV_PREFIX }}
         run: |
           mkdir -p src/environments
+
+          if [ "${ENV_NAME}" = "testing" ]; then
+            API_URL="${TEST_API_URL}"
+            API_PREFIX="${TEST_API_PREFIX}"
+            SECRET_NAMES="HVC_TEST_API_URL o HVC_TEST_PREFIX"
+          else
+            API_URL="${DEV_API_URL}"
+            API_PREFIX="${DEV_API_PREFIX}"
+            SECRET_NAMES="HVC_DEV_API_URL o HVC_DEV_PREFIX"
+          fi
 
           if [ -z "${API_URL}" ] || [ -z "${API_PREFIX}" ]; then
             echo "❌ Faltan secrets requeridos para '${{ inputs.environment-name }}': ${SECRET_NAMES} están vacíos."
