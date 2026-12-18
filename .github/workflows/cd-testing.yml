@@ -33,9 +33,12 @@ jobs:
     uses: ./.github/workflows/deploy-frontend.yml
     secrets: inherit
     with:
-      # Mismo servidor que develop: solo el runner "localhost" tiene la etiqueta "hvc".
-      runner-tag: "hvc"
-      deploy-dir: "/var/www/app-hvc-kapital-test/browser"
+      # Servidor propio de testing (clon de develop): solo su runner tiene la
+      # etiqueta "hvctesting" (runner "hvctesting"). No usar "hvc", que es la del
+      # runner de develop.
+      runner-tag: "hvctesting"
+      # Misma ruta que en develop: nginx del clon ya la sirve.
+      deploy-dir: "/var/www/app-hvc-kapital/browser"
       # Requiere el GitHub Environment "testing" con los secrets
       # HVC_DEV_API_URL y HVC_DEV_PREFIX. También define envName = 'testing'.
       environment-name: "testing"
