@@ -26,6 +26,7 @@ import {
 } from './config/dynamic-ui/modales/fase4-modales';
 import { BitacoraJsonComponent } from './config/dynamic-ui/especiales/bitacora-json.component';
 import { CarouselListaComponent } from './config/dynamic-ui/especiales/carousel-lista.component';
+import { MenusTabsComponent } from './config/dynamic-ui/especiales/menus-tabs.component';
 import PermisosRolPageComponent from './auth/pages/permisos-rol-page/permisos-rol-page';
 import PermisosUsuarioPageComponent from './auth/pages/permisos-usuario-page/permisos-usuario-page';
 import ModulosFuncionalidadesPageComponent from './config/pages/modulos-funcionalidades-page/modulos-funcionalidades-page';
@@ -173,6 +174,7 @@ export const appConfig: ApplicationConfig = {
         { codigo: 'ORGANIGRAMA', componente: EstructuraOrganizacionalPageComponent },
         { codigo: 'ASIGNACION_ACCESOS', componente: AccesoPageComponent },
         { codigo: 'CONFIG_GENERAL_FORM', componente: ConfigGeneralPageComponent },
+        { codigo: 'MENUS_TABS', componente: MenusTabsComponent },
       ],
     },
     // Frontend Dinámico: acciones de cliente (descargas, etc.).
