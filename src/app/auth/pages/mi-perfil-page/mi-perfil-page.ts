@@ -149,7 +149,7 @@ export default class MiPerfilPageComponent {
    * acepta los campos de UpdateMiPerfilDto.
    *
    * Por eso el payload se RECONSTRUYE aquí con únicamente esos 8 campos:
-   * el form emite además userName, rolId, puestoId, sucursalId, activo,
+   * el form emite además userName, rolId, puestoId, sedeId, activo,
    * metodoAutenticacion, documento, auth_code, autoriza... y enviarlos
    * provocaría 400 por forbidNonWhitelisted (anti mass-assignment).
    */

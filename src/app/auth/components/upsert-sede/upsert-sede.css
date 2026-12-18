@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Estilos hover para upsert-sucursal — Paleta HVC Kapital
+   Estilos hover para upsert-sede — Paleta HVC Kapital
    ========================================================================== */
 
 :host {
@@ -8,13 +8,13 @@
 }
 
 /* Botón "Cancelar" (borde HVC) */
-.btn-sucursal-cancel {
+.btn-sede-cancel {
   color: var(--hvc-primary-dark);
   background-color: #ffffff;
   border: 1px solid var(--hvc-primary-light);
   transition: background-color 0.2s ease, color 0.2s ease;
 }
-.btn-sucursal-cancel:hover {
+.btn-sede-cancel:hover {
   background-color: var(--hvc-primary-light);
   color: #ffffff;
 }

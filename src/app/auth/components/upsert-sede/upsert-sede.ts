@@ -9,9 +9,10 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ISucursal } from '../../../../interfaces/auth';
+import { ISede } from '../../../../interfaces/auth';
 import { CatalogoOpcionDto } from '../../../../interfaces/catalogos';
 import { CatalogoService } from '../../../../services/auth/catalogo.service';
 
@@ -19,22 +20,22 @@ import { CatalogoService } from '../../../../services/auth/catalogo.service';
 const CODIGO_PAIS_GUATEMALA = 'GT';
 
 @Component({
-  selector: 'app-upsert-sucursal',
+  selector: 'app-upsert-sede',
   standalone: true,
   imports: [ReactiveFormsModule],
-  templateUrl: './upsert-sucursal.html',
-  styleUrls: ['./upsert-sucursal.css'],
+  templateUrl: './upsert-sede.html',
+  styleUrls: ['./upsert-sede.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class UpsertSucursalComponent implements OnInit {
+export class UpsertSedeComponent implements OnInit {
   private fb = inject(FormBuilder);
   private catalogoService = inject(CatalogoService);
 
-  sucursal = input.required<ISucursal>();
+  sede = input.required<ISede>();
   nuevo = input<boolean>(true);
   isLoading = input<boolean>(false);
 
-  @Output() save = new EventEmitter<ISucursal>();
+  @Output() save = new EventEmitter<ISede>();
   @Output() cancel = new EventEmitter<void>();
 
   form = signal<FormGroup>(this.fb.group({}));
@@ -56,36 +57,49 @@ export class UpsertSucursalComponent implements OnInit {
 
   constructor() {
     effect(() => {
-      const s = this.sucursal();
+      const s = this.sede();
       const esNueva = this.nuevo();
 
-      // Cada apertura del modal parte de una ubicación sin seleccionar.
-      this.paisSeleccionado.set(null);
-      this.departamentos.set([]);
-      this.municipios.set([]);
+      // Solo debe reaccionar a cambios de la sede o del modo alta/edición.
+      // Las lecturas internas se ejecutan sin rastreo para que elegir un país
+      // o cargar catálogos no vuelva a construir el formulario y borre valores.
+      untracked(() => {
+        // Cada apertura del modal parte de los valores de la sede recibida.
+        this.paisSeleccionado.set(null);
+        this.departamentos.set([]);
+        this.municipios.set([]);
 
-      const group = this.fb.group({
-        nombre: [s?.nombre ?? '', [Validators.required, Validators.minLength(3), Validators.maxLength(150)]],
-        pais: [''],
-        departamento: [''],
-        municipio: [''],
-        direccion: [s?.direccion ?? '', [Validators.maxLength(255)]],
-        telefono: [s?.telefono ?? '', [Validators.maxLength(20)]],
-        correoElectronico: ['', [Validators.email, Validators.maxLength(150)]],
-        operadorAutorizado: ['', [Validators.maxLength(150)]],
-      });
+        const group = this.fb.group({
+          nombre: [s?.nombre ?? '', [Validators.required, Validators.minLength(3), Validators.maxLength(150)]],
+          pais: [s?.paisId ?? ''],
+          departamento: [s?.departamentoId ?? ''],
+          municipio: [s?.municipioId ?? ''],
+          direccion: [s?.direccion ?? '', [Validators.maxLength(255)]],
+          telefono: [s?.telefono ?? '', [Validators.maxLength(20)]],
+          correoElectronico: [s?.correoElectronico ?? '', [Validators.email, Validators.maxLength(150)]],
+          operadorAutorizado: [s?.operadorAutorizado ?? '', [Validators.maxLength(150)]],
+        });
 
-      // La ubicación desde catálogos solo se exige al crear: las sedes
-      // existentes conservan municipio/departamento en texto.
-      if (esNueva) {
-        for (const campo of ['pais', 'departamento', 'municipio']) {
-          const ctrl = group.get(campo);
-          ctrl?.addValidators([Validators.required]);
-          ctrl?.updateValueAndValidity({ emitEvent: false });
+        // La ubicación desde catálogos solo se exige al crear: las sedes
+        // existentes pueden conservar solo el texto legado.
+        if (esNueva) {
+          for (const campo of ['pais', 'departamento', 'municipio']) {
+            const ctrl = group.get(campo);
+            ctrl?.addValidators([Validators.required]);
+            ctrl?.updateValueAndValidity({ emitEvent: false });
+          }
         }
-      }
 
-      this.form.set(group);
+        this.form.set(group);
+
+        if (this.paises().length > 0 && (s?.paisId || s?.pais || esNueva)) {
+          if (s?.paisId || s?.pais) {
+            void this.precargarUbicacion(s);
+          } else {
+            this.aplicarReglaOperador();
+          }
+        }
+      });
     });
   }
 
@@ -93,6 +107,11 @@ export class UpsertSucursalComponent implements OnInit {
     const resp = await this.catalogoService.getOpcionesPorCodigo('PAIS', { todos: true });
     this.paises.set(resp?.success ? resp.data.opciones ?? [] : []);
     this.cargandoPaises.set(false);
+
+    const s = this.sede();
+    if (s?.paisId || s?.pais) {
+      await this.precargarUbicacion(s);
+    }
   }
 
   // ── Cascada de catálogos ─────────────────────────────────────────────────
@@ -116,6 +135,58 @@ export class UpsertSucursalComponent implements OnInit {
     form.get('municipio')?.setValue('');
     this.municipios.set([]);
     void this.cargarMunicipios(departamentoId);
+  }
+
+  private async precargarUbicacion(s: ISede): Promise<void> {
+    const form = this.form();
+    const paises = this.paises();
+    const paisId =
+      s.paisId ??
+      s.pais?.id ??
+      paises.find(
+        (p) =>
+          p.codigo?.toUpperCase() === (s.pais?.codigo ?? '').toUpperCase() &&
+          !!s.pais?.codigo,
+      )?.id ??
+      '';
+
+    if (!paisId) {
+      this.aplicarReglaOperador();
+      return;
+    }
+
+    form.get('pais')?.setValue(paisId);
+    this.paisSeleccionado.set(paises.find((p) => p.id === paisId) ?? null);
+    await this.cargarDepartamentos(paisId);
+
+    if (this.sede() !== s) return;
+
+    const departamentos = this.departamentos();
+    const departamentoId =
+      s.departamentoId ??
+      s.departamento?.id ??
+      departamentos.find(
+        (d) => d.nombre.toUpperCase() === (s.departamentoLegado ?? '').toUpperCase(),
+      )?.id ??
+      '';
+
+    if (departamentoId) {
+      form.get('departamento')?.setValue(departamentoId);
+      await this.cargarMunicipios(departamentoId);
+      if (this.sede() !== s) return;
+
+      const municipios = this.municipios();
+      const municipioId =
+        s.municipioId ??
+        s.municipio?.id ??
+        municipios.find(
+          (m) => m.nombre.toUpperCase() === (s.municipioLegado ?? '').toUpperCase(),
+        )?.id ??
+        '';
+      if (municipioId) form.get('municipio')?.setValue(municipioId);
+    }
+
+    this.aplicarReglaOperador();
   }
 
   private async cargarDepartamentos(paisId: string): Promise<void> {
@@ -177,20 +248,23 @@ export class UpsertSucursalComponent implements OnInit {
     }
 
     const raw = this.form().getRawValue();
-    const departamento = this.departamentos().find((opcion) => opcion.id === raw.departamento);
-    const municipio = this.municipios().find((opcion) => opcion.id === raw.municipio);
-
-    // El endpoint actual solo acepta nombre, municipio, departamento, telefono y
-    // direccion: los catálogos se traducen a su nombre y los campos nuevos
-    // quedan únicamente en el formulario hasta que backend los implemente.
-    const value: ISucursal = {
-      ...this.sucursal(),
-      nombre: raw.nombre,
-      departamento: departamento?.nombre ?? this.sucursal()?.departamento ?? '',
-      municipio: municipio?.nombre ?? this.sucursal()?.municipio ?? '',
+    const esNueva = this.nuevo();
+    const value: ISede = {
+      ...this.sede(),
+      nombre: raw.nombre.trim(),
       telefono: raw.telefono || undefined,
       direccion: raw.direccion || undefined,
+      correoElectronico: raw.correoElectronico?.trim() || null,
+      operadorAutorizado: this.ocultarOperador()
+        ? null
+        : raw.operadorAutorizado?.trim() || null,
     };
+
+    // En edición, no borrar la ubicación si el usuario no la seleccionó.
+    if (esNueva || raw.pais) value.paisId = raw.pais || null;
+    if (esNueva || raw.departamento) value.departamentoId = raw.departamento || null;
+    if (esNueva || raw.municipio) value.municipioId = raw.municipio || null;
+
     this.save.emit(value);
   }
 

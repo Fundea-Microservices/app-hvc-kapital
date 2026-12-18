@@ -10,9 +10,9 @@ import { UpsertUsuarioComponent } from '../../components/upsert-usuario/upsert-u
 import { ModalAutorizacionComponent } from '../../components/modal-autorizacion/modal-autorizacion';
 import { RolService } from '../../../../services/auth/rol.service';
 import { EstructuraOrganizacionalService } from '../../../../services/config/estructura-organizacional.service';
-import { SucursalService } from '../../../../services/auth/sucursal.service';
+import { SedeService } from '../../../../services/auth/sede.service';
 import { AuthService } from '../../../../services/auth/auth.service';
-import { ISucursal } from '../../../../interfaces/auth';
+import { ISede } from '../../../../interfaces/auth';
 import { CustomIconComponent } from '../../../shared/components/custom-icon/custom-icon.component';
 
 const emptyUsuario: IUsuario = {
@@ -27,7 +27,7 @@ const emptyUsuario: IUsuario = {
   activo: true,
   rolId: '',
   puestoId: '',
-  sucursalId: '',
+  sedeId: '',
   created_at: new Date(),
   metodoAutenticacion: MetodoAutenticacionEnum.POR_DEFECTO,
 };
@@ -43,7 +43,7 @@ export default class UsuariosPageComponent {
   usuariosService = inject(UsuariosService);
   rolService = inject(RolService);
   estructuraService = inject(EstructuraOrganizacionalService);
-  sucursalService = inject(SucursalService);
+  sedeService = inject(SedeService);
   private authService = inject(AuthService);
   autorizacionService = inject(AutorizacionService);
 
@@ -52,7 +52,7 @@ export default class UsuariosPageComponent {
   usuariosList = signal<IUsuario[]>([]);
   rolesList = signal<IRol[]>([]);
   puestosList = signal<IPuesto[]>([]);
-  sucursalesList = signal<ISucursal[]>([]);
+  sedesList = signal<ISede[]>([]);
 
   pagination = signal<IPagination>({ page: 1, pageSize: 10, totalItems: 0 });
   isLoading = signal(false);
@@ -92,10 +92,10 @@ export default class UsuariosPageComponent {
   }
 
   async fetchRolesYPuestos() {
-    const [rolesResp, puestosResp, sucursalesResp] = await Promise.all([
+    const [rolesResp, puestosResp, sedesResp] = await Promise.all([
       this.rolService.getRoles({ all: true }),
       this.estructuraService.listar({ todos: true, activo: true }),
-      this.sucursalService.getSucursales({ limit: 200 })
+      this.sedeService.getSedes({ limit: 200 })
     ]);
     if (rolesResp?.success) this.rolesList.set(rolesResp.data || []);
     if (puestosResp?.success) {
@@ -107,7 +107,7 @@ export default class UsuariosPageComponent {
         }))
       );
     }
-    if (sucursalesResp?.success) this.sucursalesList.set(sucursalesResp.data || []);
+    if (sedesResp?.success) this.sedesList.set(sedesResp.data || []);
   }
 
   async fetchData() {

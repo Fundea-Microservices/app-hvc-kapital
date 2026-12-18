@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../services/auth/auth.service';
-import { AccesoService } from '../../../../services/auth/acceso.service';
 import { environment } from '../../../../environments/environment';
 
 @Component({
@@ -14,7 +13,6 @@ import { environment } from '../../../../environments/environment';
 export default class LoginComponent { 
 
   public authService = inject(AuthService);  
-  public accesoService = inject(AccesoService);
   // public userAliado = this.authService.getUserStorage();
   public router = inject(Router)
 
@@ -65,38 +63,8 @@ export default class LoginComponent {
 
       let authData = await  this.authService.login({ userName: this.userName(), password: this.password() })
       if(authData && authData.success) {
-        localStorage.setItem('token', authData?.data.token || '');
-        localStorage.setItem('usuario', JSON.stringify(authData?.data.user || {}));
-
-        // Obtener accesos por rol y guardarlos en localStorage
-        try {
-          const rolId = authData?.data.user?.rolId || authData?.data.user?.rol?.id || '';
-          if (rolId) {
-            this.authService.setAccesosLoading(true);
-            const accesosResp = await this.accesoService.getAccesosByRol(rolId);
-            if (accesosResp?.data) {
-              // Persistir y actualizar signal para que el menú lateral reaccione sin refresh
-              localStorage.setItem('accesos', JSON.stringify(accesosResp.data));
-              this.authService.updateAccesos(accesosResp.data);
-            } else {
-              // Asegurar que no haya datos obsoletos
-              localStorage.removeItem('accesos');
-              this.authService.updateAccesos([]);
-            }
-            this.authService.setAccesosLoading(false);
-          } else {
-            // Si no hay rol, limpiar accesos previos
-            localStorage.removeItem('accesos');
-            this.authService.updateAccesos([]);
-            this.authService.setAccesosLoading(false);
-          }
-        } catch (_) {
-          // En caso de error ya hay notificación desde el servicio; limpiar accesos
-          localStorage.removeItem('accesos');
-          this.authService.updateAccesos([]);
-          this.authService.setAccesosLoading(false);
-        }
-
+        // El token, el usuario y el menú web (mi-menu-web) ya se guardaron en
+        // AuthService.login(). Aquí solo se navega al dashboard.
         this.errorObj.set({
           message: '',
           code: 0,

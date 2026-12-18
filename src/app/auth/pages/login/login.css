@@ -38,13 +38,13 @@
   text-align: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
-/* Desarrollo: verde */
+/* Desarrollo: naranja institucional */
 .env-badge--development {
-  background-color: var(--hvc-success);
-  color: #ffffff;
+  background-color: var(--hvc-accent-orange);
+  color: var(--hvc-primary-dark);
 }
-/* Testing: púrpura (distinto de los acentos naranja/dorado de la marca) */
+/* Testing: dorado institucional */
 .env-badge--testing {
-  background-color: #8B5CF6;
-  color: #ffffff;
+  background-color: var(--hvc-accent-gold);
+  color: var(--hvc-primary-dark);
 }

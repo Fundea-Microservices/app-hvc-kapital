@@ -135,6 +135,14 @@ export class DynamicTableComponent {
     return actual ?? null;
   }
 
+  /** Nombre del ícono Lucide para columnas `ICONO` (null si no hay valor). */
+  iconoDe(fila: UiFila, columna: UiColumna): string | null {
+    const valor = this.valor(fila, columna);
+    if (valor === null || valor === undefined) return null;
+    const texto = String(valor).trim();
+    return texto || null;
+  }
+
   /** Texto mostrado según `tipoDato` (BOOLEAN_SWITCH se dibuja aparte). */
   textoCelda(fila: UiFila, columna: UiColumna): string {
     const formateado = this.aplicarFormateador(

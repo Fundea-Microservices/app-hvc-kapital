@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -35,9 +36,18 @@ export class DynamicFiltersComponent {
   private readonly uiService = inject(DynamicUiService);
 
   filtros = input<UiFiltro[]>([]);
+  /** Cuerpo/pestaña activa: muestra filtros globales y los de ese cuerpo. */
+  cuerpoActivoId = input<string | null>(null);
 
   /** Valores por `campoQuery`; sólo se incluyen los no vacíos. */
   cambio = output<Record<string, unknown>>();
+
+  /** Filtros visibles: sin `cuerpoId` (globales) o del cuerpo activo. */
+  readonly filtrosVisibles = computed(() =>
+    this.filtros().filter(
+      (filtro) => !filtro.cuerpoId || filtro.cuerpoId === this.cuerpoActivoId()
+    )
+  );
 
   valores = signal<Record<string, unknown>>({});
   opciones = signal<Record<string, UiOpcionFiltro[]>>({});
@@ -156,16 +166,21 @@ export class DynamicFiltersComponent {
   limpiar(): void {
     this.cambioSeq += 1;
 
-    const valores: Record<string, unknown> = {};
-    for (const filtro of this.filtros()) {
+    const visibles = this.filtrosVisibles();
+    const valores = { ...this.valores() };
+    for (const filtro of visibles) {
       valores[filtro.codigo] = '';
     }
 
     this.valores.set(valores);
-    this.opciones.set({});
-    this.solicitudes.clear();
+    this.opciones.update((mapa) => {
+      const copia = { ...mapa };
+      for (const filtro of visibles) delete copia[filtro.codigo];
+      return copia;
+    });
+    for (const filtro of visibles) this.solicitudes.delete(filtro.codigo);
 
-    for (const filtro of this.filtros()) {
+    for (const filtro of visibles) {
       void this.cargarOpciones(filtro, valores);
     }
 
@@ -173,7 +188,9 @@ export class DynamicFiltersComponent {
   }
 
   hayValores(): boolean {
-    return Object.values(this.valores()).some((valor) => {
+    const valores = this.valores();
+    return this.filtrosVisibles().some((filtro) => {
+      const valor = valores[filtro.codigo];
       if (Array.isArray(valor)) return valor.length > 0;
       return valor !== undefined && valor !== null && valor !== '';
     });
@@ -280,7 +297,7 @@ export class DynamicFiltersComponent {
   private emitir(valores: Record<string, unknown>): void {
     const salida: Record<string, unknown> = {};
 
-    for (const filtro of this.filtros()) {
+    for (const filtro of this.filtrosVisibles()) {
       const valor = valores[filtro.codigo];
       if (valor === undefined || valor === null || valor === '') continue;
       if (Array.isArray(valor) && valor.length === 0) continue;
